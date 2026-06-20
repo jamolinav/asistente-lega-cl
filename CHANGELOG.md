@@ -1,0 +1,42 @@
+# Changelog — asistente·legal
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
+(`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
+
+## [2.0.0] — 2026-06 — Reescritura (v2)
+
+Reescritura completa desde cero de `ai-assist-attorney` (v1). Abogado AI sobre causas civiles
+del Poder Judicial de Chile: scrapea PJUD, indexa documentos (RAG), responde citando fuentes,
+detecta cambios y avisa.
+
+### Arquitectura
+- Django 5.2 (ASGI), PostgreSQL + pgvector, Python 3.12; worker on-premise (los datos no salen de Chile).
+- Capa LLM multi-proveedor (Anthropic/OpenAI) por *tiers*; embeddings locales (bge-m3).
+- Servidor MCP que expone las herramientas; chat con orquestador + tools.
+
+### Causas y datos
+- **Causa global compartida**: un registro por RIT, seguido por varios usuarios; el procesamiento
+  se deduplica y cada seguidor paga según su propia cadencia.
+- Scraper PJUD completo (Chrome real anti-detección): multi-cuaderno, pestañas (notificaciones,
+  escritos, exhortos), modales (anexos, receptor), descarga de **todos** los PDF por trámite.
+- Importación masiva con IA + mapeo estricto al catálogo oficial (no ingresa lo que no calza).
+- OCR de PDF escaneados + detección de fechas de audiencia con recorte de la imagen del dato.
+
+### Funcionalidades
+- Chat RAG con citas; análisis cross-causa.
+- **Agenda** por usuario: fechas futuras detectadas, con aviso anticipado por correo (opt-in).
+- **Notificaciones**: detección de trámites nuevos + digest por correo HTML con análisis IA.
+- Análisis IA de trámite (opcional), con cobro por usuario.
+- Facturación por créditos: tarifas configurables, gráfico de gastos/abonos, panel de
+  **rentabilidad** (ingresos vs costo real de IA) para el superadmin.
+- Panel de estudio jurídico (equipos, compartición, facturación, config IA).
+- UI: filtros y acciones masivas en causas, sistema de botones unificado, responsive.
+
+### Auditoría v1 → v2
+- Comando `auditar_vs_v1` (compara causas y trámites contra la base de v1).
+- Comando `comparar_correo` (correo de v1 vs digest de v2, lado a lado).
+
+---
+
+> Notas de versiones anteriores: v1 (`ai-assist-attorney`) fue el sistema original sobre el que
+> se validó esta reescritura. Esta es la primera versión etiquetada de la nueva app.

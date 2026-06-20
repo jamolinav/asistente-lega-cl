@@ -1,0 +1,13 @@
+# Web app (Azure App Service) — núcleo
+Django>=5.1,<5.3
+psycopg[binary]>=3.2          # PostgreSQL
+pgvector>=0.3                 # tipo vector para Django ORM
+python-dotenv>=1.0
+uvicorn[standard]>=0.30       # ASGI (long polling / async)
+gunicorn>=22.0
+httpx>=0.27
+# Proveedores LLM (abstracción multi-proveedor)
+anthropic>=0.40
+openai>=1.40
+# Servidor MCP
+mcp>=1.0

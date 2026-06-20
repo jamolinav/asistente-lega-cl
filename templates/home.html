@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}asistente-legal-cl — tu abogado AI sobre causas reales{% endblock %}
+{% block content %}
+<section class="bg-gradient-to-b from-white to-slate-50">
+  <div class="mx-auto max-w-5xl px-4 py-20 text-center">
+    <span class="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-medium text-indigo-700">Causas civiles · Poder Judicial de Chile</span>
+    <h1 class="mt-5 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+      Un abogado con IA que <span class="text-indigo-600">conoce tus causas</span>
+    </h1>
+    <p class="mx-auto mt-5 max-w-2xl text-lg text-slate-600">
+      Analiza causas reales con contexto, detecta trámites nuevos y te avisa automáticamente.
+      Privado: tus datos se procesan en Chile.
+    </p>
+    <div class="mt-8 flex justify-center gap-3">
+      <a href="{% url 'register' %}" class="btn btn-primary px-6 py-3 text-base">Crear cuenta — USD 100 de regalo</a>
+      <a href="{% url 'login' %}" class="btn btn-soft px-6 py-3 text-base">Ingresar</a>
+    </div>
+    <div class="mx-auto mt-16 grid max-w-4xl gap-6 sm:grid-cols-3 text-left">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5">
+        <div class="text-2xl">📑</div>
+        <h3 class="mt-2 font-semibold">Contexto real</h3>
+        <p class="mt-1 text-sm text-slate-600">Responde leyendo los trámites de tu causa y cita la fuente.</p>
+      </div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-5">
+        <div class="text-2xl">🔔</div>
+        <h3 class="mt-2 font-semibold">Alertas automáticas</h3>
+        <p class="mt-1 text-sm text-slate-600">Detecta novedades y te notifica sin saturarte.</p>
+      </div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-5">
+        <div class="text-2xl">🔒</div>
+        <h3 class="mt-2 font-semibold">Privacidad</h3>
+        <p class="mt-1 text-sm text-slate-600">Embeddings locales; tu causa no sale de Chile.</p>
+      </div>
+    </div>
+    <p class="mx-auto mt-10 max-w-2xl text-xs text-slate-400">
+      La IA es un apoyo y no constituye asesoría legal. Toda la información debe ser verificada con las fuentes oficiales.
+    </p>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Mi espacio{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-6xl px-4 py-10">
+  <h1 class="text-2xl font-bold text-slate-900">Hola, {{ user.full_name|default:user.email }}</h1>
+  <p class="mt-1 text-slate-500">Tu espacio de trabajo.</p>
+  <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+    <a href="{% url 'chat_list' %}" class="rounded-2xl border border-slate-200 bg-white p-5 transition hover:shadow-sm">
+      <div class="text-2xl">💬</div>
+      <h3 class="mt-2 font-semibold text-slate-900">Chat</h3>
+      <p class="mt-1 text-sm text-slate-500">Pregunta sobre tus causas</p>
+    </a>
+    <a href="{% url 'causas_list' %}" class="rounded-2xl border border-slate-200 bg-white p-5 transition hover:shadow-sm">
+      <div class="flex items-start justify-between">
+        <div class="text-2xl">📁</div>
+        <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-sm font-semibold text-indigo-700">{{ mis_causas_count }}</span>
+      </div>
+      <h3 class="mt-2 font-semibold text-slate-900">Mis causas</h3>
+      <p class="mt-1 text-sm text-slate-500">{{ mis_causas_count }} causa{{ mis_causas_count|pluralize }} que sigues</p>
+    </a>
+    <a href="{% url 'my_billing' %}" class="rounded-2xl border border-slate-200 bg-white p-5 transition hover:shadow-sm">
+      <div class="text-2xl">💳</div>
+      <h3 class="mt-2 font-semibold text-slate-900">Crédito</h3>
+      <p class="mt-1 text-sm text-slate-500">Tu saldo y consumo</p>
+    </a>
+    {% include "dashboards/card.html" with icon="🔔" title="Notificaciones" desc="Alertas de trámites nuevos" %}
+  </div>
+</div>
+{% endblock %}

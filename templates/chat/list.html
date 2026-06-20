@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Mis conversaciones{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl px-4 py-10">
+  <h1 class="text-2xl font-bold text-slate-900">Conversaciones</h1>
+
+  <form method="get" action="{% url 'chat_new' %}" class="mt-5 flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row">
+    <select name="causa_id" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+      <option value="">Conversación general (sin causa)</option>
+      {% for c in causas %}<option value="{{ c.id }}">{{ c.caratulado|default:c.rit }}{% if c.caratulado %} · {{ c.rit }}{% endif %}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary">Iniciar conversación</button>
+  </form>
+
+  <div class="mt-6 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+    {% for c in conversations %}
+      <a href="{% url 'chat_detail' c.pk %}" class="block px-5 py-4 hover:bg-slate-50">
+        <div class="flex items-baseline justify-between gap-3">
+          <div class="font-medium text-slate-900">{{ c.display_title }}</div>
+          <div class="shrink-0 text-xs text-slate-400">{{ c.updated_at|date:'d/m/Y H:i' }}</div>
+        </div>
+        <div class="mt-0.5 truncate text-sm text-slate-500">{{ c.preview }}</div>
+        {% if c.causa and c.causa.caratulado %}<div class="text-xs text-slate-400">RIT {{ c.causa.rit }}</div>{% endif %}
+      </a>
+    {% empty %}
+      <div class="px-5 py-8 text-center text-slate-500">Aún no tienes conversaciones.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

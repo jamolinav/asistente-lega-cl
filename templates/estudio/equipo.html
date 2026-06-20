@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Equipo del estudio{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-4xl px-4 py-10">
+  {% include "estudio/_nav.html" with active="equipo" %}
+
+  <div class="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
+    <h2 class="font-semibold text-slate-900">Invitar a un abogado</h2>
+    <form method="post" class="mt-3 flex flex-col gap-2 sm:flex-row" data-busy="Invitando…">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="invite">
+      <input name="email" type="email" required placeholder="correo@estudio.cl"
+             class="flex-1 rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+      <select name="role" class="rounded-lg border border-slate-300 px-3 py-2">
+        {% for val, label in roles %}{% if val != 'owner' %}<option value="{{ val }}">{{ label }}</option>{% endif %}{% endfor %}
+      </select>
+      <button class="btn btn-primary">Invitar</button>
+    </form>
+    <p class="mt-2 text-xs text-slate-400">Si el correo no tiene cuenta, se crea con una clave temporal y se le avisa por email.</p>
+  </div>
+
+  <div class="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+    <table class="min-w-full text-sm">
+      <thead class="bg-slate-50 text-left text-slate-600"><tr>
+        <th class="px-4 py-2">Miembro</th><th class="px-4 py-2">Rol</th><th class="px-4 py-2">Acciones</th>
+      </tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for m in members %}
+        <tr>
+          <td class="px-4 py-2">
+            <div class="font-medium text-slate-900">{{ m.user.full_name|default:m.user.email }}</div>
+            {% if m.user.full_name %}<div class="text-xs text-slate-400">{{ m.user.email }}</div>{% endif %}
+          </td>
+          <td class="px-4 py-2">
+            <form method="post" class="inline">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="role">
+              <input type="hidden" name="user_id" value="{{ m.user_id }}">
+              <select name="role" onchange="this.form.submit()" class="rounded border border-slate-300 px-2 py-1 text-xs">
+                {% for val, label in roles %}<option value="{{ val }}" {% if m.role == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </form>
+          </td>
+          <td class="px-4 py-2">
+            <form method="post" class="inline" onsubmit="return confirm('¿Quitar a {{ m.user.email }} del estudio?')">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="remove">
+              <input type="hidden" name="user_id" value="{{ m.user_id }}">
+              <button class="btn btn-xs btn-danger-outline">Quitar</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

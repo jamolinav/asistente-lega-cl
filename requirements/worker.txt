@@ -1,0 +1,9 @@
+# Worker on-premise — scraping, ingesta, embeddings locales, RAG
+-r base.txt
+playwright>=1.45              # scraping PJUD (reemplaza Selenium)
+pypdf>=4.3                    # extracción de texto de PDF
+pytesseract>=0.3             # OCR fallback (PDFs escaneados)
+pymupdf>=1.24                # render PDF + bounding boxes (OCR, recortes)
+pillow>=10.0                 # imágenes (OCR + recortes)
+sentence-transformers>=3.0    # embeddings locales (bge-m3) — trae torch
+numpy>=1.26

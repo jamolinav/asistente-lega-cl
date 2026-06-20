@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}{{ conversation.title }}{% endblock %}
+{% block content %}
+<style>
+  .typing span{display:inline-block;width:7px;height:7px;margin:0 1px;background:#94a3b8;border-radius:50%;animation:b 1.2s infinite}
+  .typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+  @keyframes b{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+  .bubble p{margin:.4rem 0}.bubble p:first-child{margin-top:0}.bubble p:last-child{margin-bottom:0}
+  .bubble strong{font-weight:600}
+  .bubble h1,.bubble h2,.bubble h3,.bubble h4{font-weight:600;margin:.7rem 0 .35rem;line-height:1.25}
+  .bubble h1{font-size:1.12em}.bubble h2{font-size:1.06em}.bubble h3{font-size:1em}.bubble h4{font-size:.95em;color:#475569}
+  .bubble ul,.bubble ol{margin:.4rem 0 .4rem 1.25rem}.bubble li{margin:.15rem 0}
+  .bubble ul{list-style:disc}.bubble ol{list-style:decimal}
+  .bubble hr{border:0;border-top:1px solid #e2e8f0;margin:.7rem 0}
+  .bubble table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.85em}
+  .bubble th,.bubble td{border:1px solid var(--border);padding:.35rem .6rem;text-align:left;vertical-align:top}
+  .bubble th{background:var(--surface-2);font-weight:600}
+  .bubble code{background:var(--surface-2);padding:.05rem .3rem;border-radius:.25rem;font-size:.88em}
+  .bubble blockquote{border-left:3px solid #c7d2fe;padding-left:.7rem;color:#475569;margin:.4rem 0}
+  .bubble a{color:#4f46e5;text-decoration:underline}
+  .bubble img{max-width:100%;margin:.45rem 0;border:1px solid var(--border);border-radius:.4rem;display:block}
+</style>
+<div class="mx-auto flex max-w-3xl flex-col px-4 py-6" style="height:calc(100vh - 70px)">
+  <div class="border-b border-slate-200 pb-3">
+    {% if conversation.causa %}
+      <h1 class="text-lg font-semibold text-slate-900">{{ conversation.causa.caratulado|default:conversation.causa.rit }}</h1>
+      <p class="text-sm text-slate-500">RIT {{ conversation.causa.rit }}</p>
+    {% else %}
+      <h1 class="text-lg font-semibold text-slate-900">{{ conversation.title|default:'Conversación general' }}</h1>
+    {% endif %}
+  </div>
+
+  <div id="msgList" class="flex-1 space-y-3 overflow-y-auto py-4"></div>
+
+  <form id="chatForm" method="post" action="{% url 'chat_post' conversation.pk %}" class="flex gap-2 pt-2">
+    {% csrf_token %}
+    <input id="msgInput" name="message" autocomplete="off" placeholder="Escribe tu pregunta…"
+           class="flex-1 rounded-lg border border-slate-300 px-3 py-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+    <button id="sendBtn" class="btn btn-primary">Enviar</button>
+  </form>
+  <p class="pt-2 text-center text-xs text-slate-400">La IA es un apoyo, no asesoría legal. Verifica con la fuente oficial.</p>
+</div>
+
+{{ messages_json|json_script:"initMsgs" }}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.3.0/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+<script>
+(function(){
+  const list = document.getElementById('msgList');
+  const form = document.getElementById('chatForm');
+  const input = document.getElementById('msgInput');
+  const btn = document.getElementById('sendBtn');
+  const csrf = form.querySelector('[name=csrfmiddlewaretoken]').value;
+  if(window.marked) marked.setOptions({gfm:true, breaks:true});
+
+  function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function md(t){
+    if(window.marked && window.DOMPurify) return DOMPurify.sanitize(marked.parse(t));
+    return esc(t).replace(/\n/g,'<br>');
+  }
+  function bubble(role, content, isMd){
+    const wrap = document.createElement('div');
+    wrap.className = 'flex ' + (role==='user' ? 'justify-end' : '');
+    const b = document.createElement('div');
+    b.className = 'bubble max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ' +
+      (role==='user' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-800');
+    b.innerHTML = isMd ? md(content) : esc(content);
+    wrap.appendChild(b); list.appendChild(wrap);
+    list.scrollTop = list.scrollHeight;
+    return wrap;
+  }
+  function typing(){
+    const wrap = document.createElement('div'); wrap.className='flex';
+    wrap.innerHTML = '<div class="bubble rounded-2xl border border-slate-200 bg-white px-4 py-3">'+
+      '<div class="flex items-center gap-2"><div class="typing"><span></span><span></span><span></span></div>'+
+      '<span class="typing-label text-xs text-slate-400"></span></div></div>';
+    list.appendChild(wrap); list.scrollTop = list.scrollHeight; return wrap;
+  }
+
+  const stateUrl = "{% url 'chat_state' conversation.pk %}";
+  let polling = false;
+
+  (JSON.parse(document.getElementById('initMsgs').textContent) || []).forEach(m =>
+    bubble(m.role, m.content, m.role!=='user'));
+  if(!list.children.length) bubble('assistant','¡Hola! Pregúntame sobre esta causa. 👋', false);
+
+  function setBusy(b){ input.disabled=b; btn.disabled=b; if(!b) input.focus(); }
+  function inflight(s){ return s==='running' || s==='pending' || s==='queued'; }
+  function statusText(s){ return s==='running' ? 'Pensando…' : 'En cola…'; }
+
+  // Polling del estado (modo asíncrono). Sobrevive cortes de red.
+  async function pollState(typingEl){
+    if(polling) return; polling = true;
+    const label = typingEl.querySelector('.typing-label');
+    try{
+      while(true){
+        await new Promise(r=>setTimeout(r, 1500));
+        let data;
+        try{ data = await (await fetch(stateUrl, {headers:{'X-Requested-With':'XMLHttpRequest'}})).json(); }
+        catch(e){ continue; }
+        if(inflight(data.status)){ if(label) label.textContent = data.message || statusText(data.status); continue; }
+        typingEl.remove();
+        if(data.status==='done') bubble('assistant', data.content || '(sin respuesta)', true);
+        else if(data.status==='error') bubble('assistant', data.content || 'Ocurrió un error. Intenta de nuevo.', false);
+        setBusy(false);
+        break;
+      }
+    } finally { polling = false; }
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = input.value.trim(); if(!text) return;
+    bubble('user', text, false);
+    input.value=''; setBusy(true);
+    const t = typing();
+    try{
+      const r = await fetch(form.action, {
+        method:'POST',
+        headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':csrf,
+                 'Content-Type':'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({message:text})
+      });
+      const data = await r.json();
+      if(data.job_id){ pollState(t); }                               // asíncrono → polling
+      else if(data.content !== undefined){ t.remove(); bubble('assistant', data.content || '(sin respuesta)', true); setBusy(false); }
+      else { t.remove(); bubble('assistant', data.error || '(sin respuesta)', false); setBusy(false); } // bloqueo/cola/caído
+    }catch(err){ t.remove(); bubble('assistant','Error de conexión. Intenta de nuevo.', false); setBusy(false); }
+  });
+
+  // Reanudación: si al cargar hay una pregunta en vuelo (F5 / re-login / otro dispositivo).
+  (async () => {
+    try{
+      const data = await (await fetch(stateUrl, {headers:{'X-Requested-With':'XMLHttpRequest'}})).json();
+      if(inflight(data.status)){
+        setBusy(true); const t = typing();
+        const label = t.querySelector('.typing-label'); if(label) label.textContent = data.message || statusText(data.status);
+        pollState(t);
+      }
+    }catch(e){}
+  })();
+})();
+</script>
+{% endblock %}

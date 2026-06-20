@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Mis causas{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-5xl px-4 py-8">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100">Mis causas
+        <span class="ml-1 align-middle text-base font-normal text-slate-400">({{ total_causas }})</span>
+      </h1>
+      {% if filtered %}
+        <p class="mt-1 text-sm text-slate-500">Mostrando {{ shown }} de {{ total_causas }}. <a href="{% url 'causas_list' %}" class="text-indigo-600 hover:underline">Limpiar filtros</a></p>
+      {% elif status_summary %}
+        <p class="mt-1 text-sm text-slate-500">
+          {% for s in status_summary %}<a href="?estado={{ s.value }}" class="hover:text-indigo-600">{{ s.label }}: {{ s.count }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}
+        </p>
+      {% endif %}
+    </div>
+    <div class="flex gap-2">
+      <a href="{% url 'causas_add' %}" class="btn btn-soft flex-1 sm:flex-none">Agregar causa</a>
+      <a href="{% url 'causas_import' %}" class="btn btn-primary flex-1 sm:flex-none">Importar con IA</a>
+    </div>
+  </div>
+
+  {% comment %} ── Barra de filtros ── {% endcomment %}
+  <form method="get" class="mt-5 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto] sm:items-center">
+    <input type="text" name="q" value="{{ f_q }}" placeholder="Buscar por carátula o RIT…"
+           class="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100">
+    <select name="estado" class="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100">
+      <option value="">Todos los estados</option>
+      {% for val, label in status_choices %}<option value="{{ val }}" {% if f_estado == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="tribunal" class="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100">
+      <option value="">Todos los tribunales</option>
+      {% for t in tribunales %}<option value="{{ t.id }}" {% if f_tribunal == t.id|stringformat:'s' %}selected{% endif %}>{{ t.nombre }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-neutral">Filtrar</button>
+  </form>
+
+  {% comment %} ── Barra de acciones masivas (sobre las seleccionadas) ── {% endcomment %}
+  <form id="bulkForm" method="post" action="{% url 'causas_bulk' %}" class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <span class="text-sm text-slate-500"><b id="selCount">0</b> seleccionada(s)</span>
+    <span class="hidden text-slate-300 sm:inline">·</span>
+    <select name="update_frequency" class="rounded-lg border border-slate-300 px-2 py-1 text-xs dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100">
+      {% for val, label in freq_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+    </select>
+    <button name="action" value="frecuencia" class="btn btn-xs btn-neutral">Aplicar frecuencia</button>
+    <span class="hidden text-slate-300 sm:inline">·</span>
+    <button name="action" value="ia_on" class="btn btn-xs btn-soft">Activar IA</button>
+    <button name="action" value="ia_off" class="btn btn-xs btn-soft">Desactivar IA</button>
+    <span class="hidden text-slate-300 sm:inline">·</span>
+    <button name="action" value="unfollow" onclick="return confirm('¿Dejar de seguir las causas seleccionadas? Se quitarán de tu agenda y se detendrán sus cobros; tus conversaciones se conservan. Las causas no se eliminan.')"
+            class="btn btn-xs btn-danger">Dejar de seguir</button>
+  </form>
+
+  {% comment %} ── Desktop: tabla ── {% endcomment %}
+  <div class="mt-4 hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 md:block">
+    <table class="min-w-full text-sm">
+      <thead class="bg-slate-50 text-left text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+        <tr><th class="px-3 py-2"><input type="checkbox" id="selAll" onclick="toggleAll(this)" class="rounded border-slate-300" title="Seleccionar todo"></th>
+            <th class="px-4 py-2">Causa</th><th class="px-4 py-2">Tribunal</th>
+            <th class="px-4 py-2">Estado</th><th class="px-4 py-2">Actualización</th><th class="px-4 py-2">Acciones</th></tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+        {% for c in causas %}
+        <tr>
+          <td class="px-3 py-2"><input type="checkbox" name="ids" value="{{ c.id }}" form="bulkForm" class="rowchk rounded border-slate-300"></td>
+          <td class="px-4 py-2">
+            <div class="font-medium text-slate-900 dark:text-slate-100">{{ c.caratulado|default:c.rit }}</div>
+            {% if c.caratulado %}<div class="text-xs text-slate-400">{{ c.rit }}</div>{% endif %}
+          </td>
+          <td class="px-4 py-2 text-slate-600 dark:text-slate-300">{{ c.tribunal.nombre }}</td>
+          <td class="px-4 py-2">
+            <span class="rounded-full px-2 py-0.5 text-xs
+              {% if c.status == 'ready' %}bg-green-100 text-green-700{% elif c.status == 'error' %}bg-red-100 text-red-700{% elif c.status == 'new' %}bg-slate-100 text-slate-600{% else %}bg-amber-100 text-amber-700{% endif %}">{{ c.get_status_display }}</span>
+          </td>
+          <td class="px-4 py-2">
+            <div class="mb-1 text-[11px] text-slate-400" title="{% if c.last_updated_at %}{{ c.last_updated_at|date:'d/m/Y H:i' }}{% endif %}">
+              {% if c.last_updated_at %}Actualizada {{ c.last_updated_at|naturaltime }}{% else %}Sin procesar aún{% endif %}
+            </div>
+            <form method="post" action="{% url 'causas_frecuencia' c.id %}">
+              {% csrf_token %}
+              <select name="update_frequency" onchange="this.form.submit()"
+                      class="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 dark:bg-slate-800 dark:border-slate-600 dark:text-slate-200">
+                {% for val, label in freq_choices %}<option value="{{ val }}" {% if c.user_freq == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </form>
+            <form method="post" action="{% url 'causas_toggle_ia' c.id %}" class="mt-1">
+              {% csrf_token %}
+              <label class="inline-flex items-center gap-1 text-xs text-slate-500" title="Analiza con IA cada trámite nuevo (tiene costo)">
+                <input type="checkbox" name="ai_analysis_enabled" value="on" {% if c.ai_on %}checked{% endif %} onchange="this.form.submit()" class="rounded border-slate-300"> Análisis IA
+              </label>
+            </form>
+          </td>
+          <td class="px-4 py-2">
+            <div class="flex flex-wrap gap-2">
+              <a href="{% url 'chat_new' %}?causa_id={{ c.id }}" class="btn btn-xs btn-soft">Consultar</a>
+              <form method="post" action="{% url 'causas_procesar' c.id %}" data-busy="Procesando…">
+                {% csrf_token %}<button class="btn btn-xs btn-neutral">Procesar PJUD</button>
+              </form>
+              <form method="post" action="{% url 'causas_unfollow' c.id %}"
+                    onsubmit="return confirm('¿Dejar de seguir {{ c.rit }}? Se quitará de tu agenda y se detendrán sus cobros; tus conversaciones se conservan. La causa no se elimina.')">
+                {% csrf_token %}<button class="btn btn-xs btn-danger" title="Dejar de seguir esta causa">Dejar de seguir</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">{% if filtered %}Ninguna causa coincide con el filtro.{% else %}No tienes causas. Usa "Importar con IA" para cargarlas.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% comment %} ── Móvil: tarjetas ── {% endcomment %}
+  <div class="mt-4 md:hidden">
+    {% if causas %}
+    <label class="mb-2 inline-flex items-center gap-2 text-sm text-slate-500">
+      <input type="checkbox" onclick="toggleAll(this)" class="rounded border-slate-300"> Seleccionar todo
+    </label>
+    {% endif %}
+    <div class="space-y-3">
+    {% for c in causas %}
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex min-w-0 items-start gap-2">
+          <input type="checkbox" name="ids" value="{{ c.id }}" form="bulkForm" class="rowchk mt-1 rounded border-slate-300">
+          <div class="min-w-0">
+            <div class="truncate font-medium text-slate-900 dark:text-slate-100">{{ c.caratulado|default:c.rit }}</div>
+            <div class="mt-0.5 text-xs text-slate-400">{{ c.rit }} · {{ c.tribunal.nombre }}</div>
+            <div class="mt-0.5 text-[11px] text-slate-400">{% if c.last_updated_at %}Actualizada {{ c.last_updated_at|naturaltime }}{% else %}Sin procesar aún{% endif %}</div>
+          </div>
+        </div>
+        <span class="shrink-0 rounded-full px-2 py-0.5 text-xs
+          {% if c.status == 'ready' %}bg-green-100 text-green-700{% elif c.status == 'error' %}bg-red-100 text-red-700{% elif c.status == 'new' %}bg-slate-100 text-slate-600{% else %}bg-amber-100 text-amber-700{% endif %}">{{ c.get_status_display }}</span>
+      </div>
+
+      <div class="mt-3 flex items-center justify-between gap-3">
+        <form method="post" action="{% url 'causas_frecuencia' c.id %}">
+          {% csrf_token %}
+          <label class="block text-xs text-slate-400">Actualización</label>
+          <select name="update_frequency" onchange="this.form.submit()"
+                  class="mt-0.5 rounded border border-slate-300 bg-white px-2 py-1 text-sm text-slate-700 dark:bg-slate-800 dark:border-slate-600 dark:text-slate-200">
+            {% for val, label in freq_choices %}<option value="{{ val }}" {% if c.user_freq == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </form>
+        <form method="post" action="{% url 'causas_toggle_ia' c.id %}">
+          {% csrf_token %}
+          <label class="inline-flex items-center gap-1.5 text-sm text-slate-500">
+            <input type="checkbox" name="ai_analysis_enabled" value="on" {% if c.ai_on %}checked{% endif %} onchange="this.form.submit()" class="rounded border-slate-300"> Análisis IA
+          </label>
+        </form>
+      </div>
+
+      <div class="mt-3 flex flex-wrap gap-2">
+        <a href="{% url 'chat_new' %}?causa_id={{ c.id }}" class="btn btn-sm btn-soft">Consultar</a>
+        <form method="post" action="{% url 'causas_procesar' c.id %}" data-busy="Procesando…">
+          {% csrf_token %}<button class="btn btn-sm btn-neutral">Procesar PJUD</button>
+        </form>
+        <form method="post" action="{% url 'causas_unfollow' c.id %}"
+              onsubmit="return confirm('¿Dejar de seguir {{ c.rit }}? Se quitará de tu agenda; tus conversaciones se conservan. La causa no se elimina.')">
+          {% csrf_token %}<button class="btn btn-sm btn-danger">Dejar de seguir</button>
+        </form>
+      </div>
+    </div>
+    {% empty %}
+    <div class="rounded-2xl border border-slate-200 bg-white px-5 py-8 text-center text-slate-500 dark:border-slate-700 dark:bg-slate-800">
+      {% if filtered %}Ninguna causa coincide con el filtro.{% else %}No tienes causas. Usa "Importar con IA" para cargarlas.{% endif %}
+    </div>
+    {% endfor %}
+    </div>
+  </div>
+
+  <p class="mt-4 text-xs text-slate-400">
+    La <strong>frecuencia</strong> define cada cuánto se actualiza y se cobra tu causa
+    ({% if update_cost > 0 %}{{ update_cost }} crédito(s) por actualización{% else %}sin costo durante la etapa inicial{% endif %}).
+    Cada quien paga según su propia frecuencia. Selecciona varias causas para aplicar frecuencia, Análisis IA o dejar de seguir en bloque.
+  </p>
+</div>
+
+<script>
+  function toggleAll(src){
+    document.querySelectorAll('input.rowchk').forEach(function(c){ c.checked = src.checked; });
+    var all = document.getElementById('selAll'); if (all && all !== src) all.checked = src.checked;
+    updateSelCount();
+  }
+  function updateSelCount(){
+    // Cada causa tiene casilla en desktop y en móvil; contamos ids DISTINTOS para no duplicar.
+    var seen = {};
+    document.querySelectorAll('input.rowchk:checked').forEach(function(c){ seen[c.value] = 1; });
+    var el = document.getElementById('selCount'); if (el) el.textContent = Object.keys(seen).length;
+  }
+  document.addEventListener('change', function(e){ if (e.target.classList && e.target.classList.contains('rowchk')) updateSelCount(); });
+</script>
+{% endblock %}

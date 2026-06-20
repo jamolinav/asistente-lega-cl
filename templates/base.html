@@ -1,0 +1,171 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}asistente·legal{% endblock %}</title>
+  <script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia&&matchMedia('(prefers-color-scheme:dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={darkMode:'class'};</script>
+  <style>
+    :root{--bg:#f8fafc;--surface:#ffffff;--surface-2:#f1f5f9;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--brand:#4f46e5;--brand-hover:#4338ca;}
+    html.dark{--bg:#0b1120;--surface:#0f172a;--surface-2:#1e293b;--text:#e7ecf3;--muted:#94a3b8;--border:#22304a;--brand:#6366f1;--brand-hover:#818cf8;}
+    body{background:var(--bg);color:var(--text);}
+    /* theming centralizado: overrides para las utilidades de color comunes */
+    html.dark .bg-white{background:var(--surface)!important;}
+    html.dark .bg-slate-50,html.dark .bg-slate-100{background:var(--surface-2)!important;}
+    html.dark .text-slate-900,html.dark .text-slate-800{color:var(--text)!important;}
+    html.dark .text-slate-700,html.dark .text-slate-600{color:#cbd5e1!important;}
+    html.dark .text-slate-500,html.dark .text-slate-400{color:var(--muted)!important;}
+    html.dark .border-slate-200,html.dark .border-slate-300{border-color:var(--border)!important;}
+    html.dark .divide-slate-100>*+*,html.dark .divide-slate-200>*+*{border-color:var(--border)!important;}
+    html.dark .bg-indigo-50{background:rgba(99,102,241,.12)!important;}
+    html.dark .border-indigo-200{border-color:rgba(99,102,241,.35)!important;}
+    html.dark .text-indigo-900{color:#c7d2fe!important;}
+    html.dark .text-indigo-700{color:#a5b4fc!important;}
+    html.dark .text-indigo-600{color:#818cf8!important;}
+    html.dark .bg-gradient-to-b{background:var(--bg)!important;}
+    html.dark input,html.dark select,html.dark textarea{background:var(--surface-2);color:var(--text);border-color:var(--border);}
+    html.dark ::placeholder{color:var(--muted);}
+    /* clases semánticas (header/footer/nav) */
+    .app-bar{background:var(--surface);border-color:var(--border);}
+    .nav-link{color:var(--muted);transition:color .15s ease;}.nav-link:hover{color:var(--brand);}
+    /* ── Sistema de botones unificado ── */
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;font-weight:500;
+      font-size:.875rem;line-height:1.15;padding:.5rem .95rem;border-radius:.625rem;border:1px solid transparent;
+      cursor:pointer;white-space:nowrap;text-decoration:none;
+      transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease,transform .04s ease;}
+    .btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(99,102,241,.35);}
+    .btn:active{transform:translateY(1px);}
+    .btn:disabled,.btn[disabled]{opacity:.6;cursor:not-allowed;}
+    .btn-sm{padding:.4rem .75rem;font-size:.8rem;border-radius:.55rem;}
+    .btn-xs{padding:.3rem .65rem;font-size:.75rem;border-radius:.5rem;gap:.35rem;}
+    .btn-primary{background:var(--brand);color:#fff;box-shadow:0 1px 2px rgba(2,6,23,.12);}
+    .btn-primary:hover{background:var(--brand-hover);box-shadow:0 4px 12px rgba(79,70,229,.30);}
+    .btn-neutral{background:#1e293b;color:#fff;box-shadow:0 1px 2px rgba(2,6,23,.18);}
+    .btn-neutral:hover{background:#0f172a;box-shadow:0 4px 12px rgba(2,6,23,.20);}
+    html.dark .btn-neutral{background:#334155;}html.dark .btn-neutral:hover{background:#475569;}
+    .btn-soft{background:var(--surface-2);color:var(--text);border-color:var(--border);}
+    .btn-soft:hover{background:var(--surface);border-color:#cbd5e1;box-shadow:0 1px 3px rgba(2,6,23,.07);}
+    html.dark .btn-soft:hover{border-color:#33455f;}
+    .btn-outline{border:1px solid var(--border);color:var(--text);background:transparent;}
+    .btn-outline:hover{background:var(--surface-2);}
+    .btn-ghost{background:transparent;color:var(--muted);}
+    .btn-ghost:hover{background:var(--surface-2);color:var(--text);}
+    .btn-danger{background:transparent;color:#dc2626;}
+    .btn-danger:hover{background:rgba(220,38,38,.09);color:#b91c1c;}
+    .btn-danger-outline{border-color:#fecaca;color:#dc2626;background:transparent;}
+    .btn-danger-outline:hover{background:rgba(220,38,38,.09);border-color:#fca5a5;}
+    /* Pulido de campos de formulario (cohesión visual). Las utilidades Tailwind explícitas
+       de cada plantilla mandan sobre esto; los widgets Django "pelados" heredan un estilo base. */
+    input[type=text],input[type=email],input[type=password],input[type=date],input[type=number],input[type=search],input[type=tel],select,textarea{border-radius:.55rem;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:.5rem .7rem;font-size:.875rem;}
+    input[type=text]:focus,input[type=email]:focus,input[type=password]:focus,input[type=date]:focus,input[type=number]:focus,input[type=search]:focus,input[type=tel]:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(99,102,241,.16);}
+    /* feedback "procesando" en botones de formularios lentos (data-busy) */
+    .bspin{display:inline-block;width:14px;height:14px;margin-right:.5rem;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:bspin .6s linear infinite}
+    @keyframes bspin{to{transform:rotate(360deg)}}
+    [data-busy] button[disabled]{opacity:.75;cursor:progress}
+  </style>
+</head>
+<body class="flex min-h-screen flex-col antialiased">
+  <header class="app-bar sticky top-0 z-30 border-b backdrop-blur">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
+      <a href="{% url 'home' %}" class="flex items-center gap-2 font-semibold" style="color:var(--text)">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-white">⚖️</span>
+        asistente<span style="color:var(--brand)">·legal</span>
+      </a>
+
+      <nav class="hidden items-center gap-5 text-sm md:flex">
+        {% if user.is_authenticated %}
+          <a href="{% url 'chat_list' %}" class="nav-link">Chat</a>
+          <a href="{% url 'causas_list' %}" class="nav-link">Causas</a>
+          <a href="{% url 'agenda' %}" class="nav-link">Agenda</a>
+          <a href="{% url 'my_billing' %}" class="nav-link">Facturación</a>
+          {% if nav_manager_org %}<a href="{% url 'estudio_equipo' %}" class="nav-link">Estudio</a>{% endif %}
+          {% if user.is_superuser %}
+          <a href="{% url 'console_users' %}" class="nav-link">Usuarios</a>
+          <a href="{% url 'console_causas' %}" class="nav-link">Causas (todas)</a>
+          {% endif %}
+          <a href="{% url 'dashboard' %}" class="nav-link">Panel</a>
+          {% include "_theme_btn.html" %}
+          <a href="{% url 'account_profile' %}" class="nav-link hidden lg:inline" title="Mi cuenta">{{ user.email }}</a>
+          <a href="{% url 'logout' %}" class="btn btn-sm btn-outline">Salir</a>
+        {% else %}
+          {% include "_theme_btn.html" %}
+          <a href="{% url 'login' %}" class="nav-link">Ingresar</a>
+          <a href="{% url 'register' %}" class="btn btn-sm btn-primary">Crear cuenta</a>
+        {% endif %}
+      </nav>
+
+      <div class="flex items-center gap-2 md:hidden">
+        {% include "_theme_btn.html" %}
+        <button onclick="document.getElementById('mobileNav').classList.toggle('hidden')" class="btn btn-soft p-2" aria-label="Menú">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobileNav" class="app-bar hidden border-t px-4 py-2 text-sm md:hidden">
+      {% if user.is_authenticated %}
+        <a href="{% url 'chat_list' %}" class="block py-2 nav-link">Chat</a>
+        <a href="{% url 'causas_list' %}" class="block py-2 nav-link">Causas</a>
+        <a href="{% url 'agenda' %}" class="block py-2 nav-link">Agenda</a>
+        <a href="{% url 'my_billing' %}" class="block py-2 nav-link">Facturación</a>
+        {% if nav_manager_org %}<a href="{% url 'estudio_equipo' %}" class="block py-2 nav-link">Estudio</a>{% endif %}
+        {% if user.is_superuser %}
+        <a href="{% url 'console_users' %}" class="block py-2 nav-link">Usuarios</a>
+        <a href="{% url 'console_causas' %}" class="block py-2 nav-link">Causas (todas)</a>
+        {% endif %}
+        <a href="{% url 'dashboard' %}" class="block py-2 nav-link">Panel</a>
+        <a href="{% url 'account_profile' %}" class="block py-2 nav-link">Mi cuenta</a>
+        <a href="{% url 'logout' %}" class="block py-2 nav-link">Salir</a>
+      {% else %}
+        <a href="{% url 'login' %}" class="block py-2 nav-link">Ingresar</a>
+        <a href="{% url 'register' %}" class="block py-2 nav-link">Crear cuenta</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  {% if messages %}
+    <div class="mx-auto w-full max-w-7xl px-4 pt-4 space-y-2">
+      {% for m in messages %}
+        <div class="rounded-lg border px-4 py-2 text-sm
+          {% if m.tags == 'error' %}border-red-200 bg-red-50 text-red-700
+          {% elif m.tags == 'success' %}border-green-200 bg-green-50 text-green-700
+          {% else %}border-indigo-200 bg-indigo-50 text-indigo-700{% endif %}">{{ m }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <main class="flex-1">{% block content %}{% endblock %}</main>
+
+  <footer class="app-bar border-t">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-sm text-slate-500 sm:flex-row">
+      <div>© 2026 asistente·legal{% if app_version %} · v{{ app_version }}{% endif %} — La IA es un apoyo, no asesoría legal.</div>
+      <div class="flex gap-4"><a href="/legal/terminos/" class="nav-link">Términos</a><a href="/legal/privacidad/" class="nav-link">Privacidad</a><a href="/legal/descargo/" class="nav-link">Descargo</a></div>
+    </div>
+  </footer>
+
+  <script>
+    function toggleTheme(){var d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('theme',d?'dark':'light');}catch(e){}syncThemeIcons();}
+    function syncThemeIcons(){var dark=document.documentElement.classList.contains('dark');
+      document.querySelectorAll('.icon-sun').forEach(function(e){e.style.display=dark?'none':'inline';});
+      document.querySelectorAll('.icon-moon').forEach(function(e){e.style.display=dark?'inline':'none';});}
+    syncThemeIcons();
+
+    // Feedback "Procesando…" para formularios lentos (LLM / scraping).
+    // Marca el form con data-busy="Texto…" y su botón mostrará spinner + se deshabilita.
+    document.addEventListener('submit', function(e){
+      var form = e.target;
+      if(!form || !form.matches('form[data-busy]')) return;
+      var btn = e.submitter || form.querySelector('button[type=submit], button:not([type]), input[type=submit]');
+      if(!btn || btn.dataset.busyDone) return;
+      btn.dataset.busyDone = '1';
+      var label = form.getAttribute('data-busy') || 'Procesando…';
+      btn.innerHTML = '<span class="bspin"></span>' + label;
+      // deshabilitar tras iniciar el envío (no cancela el submit ni omite el botón)
+      setTimeout(function(){ btn.disabled = true; }, 0);
+    }, true);
+  </script>
+</body>
+</html>

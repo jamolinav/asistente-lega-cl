@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Todas las causas{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-6xl px-4 py-10">
+  <h1 class="text-2xl font-bold text-slate-900">Todas las causas
+    <span class="ml-1 align-middle text-base font-normal text-slate-400">({{ total }})</span>
+  </h1>
+  {% if filtered %}<p class="mt-1 text-sm text-slate-500">Mostrando {{ shown }} de {{ total }}. <a href="{% url 'console_causas' %}" class="text-indigo-600 hover:underline">Limpiar filtros</a></p>{% endif %}
+  <form method="get" class="mt-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+    <input type="text" name="q" value="{{ q }}" placeholder="Carátula o RIT…" class="rounded-lg border border-slate-300 px-3 py-2 text-sm lg:col-span-2 dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100">
+    <select name="estado" class="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100">
+      <option value="">Todos los estados</option>
+      {% for val, label in status_choices %}<option value="{{ val }}" {% if estado == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="tribunal" class="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100">
+      <option value="">Todos los tribunales</option>
+      {% for t in tribunales %}<option value="{{ t.id }}" {% if tribunal == t.id|stringformat:'s' %}selected{% endif %}>{{ t.nombre }}</option>{% endfor %}
+    </select>
+    <select name="org" class="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100">
+      <option value="">Todas las orgs</option>
+      {% for o in orgs %}<option value="{{ o.id }}" {% if org == o.id|stringformat:'s' %}selected{% endif %}>{{ o.name }}</option>{% endfor %}
+    </select>
+    <select name="user" class="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100">
+      <option value="">Todos los seguidores</option>
+      {% for u in users %}<option value="{{ u.id }}" {% if selected == u.id|stringformat:'s' %}selected{% endif %}>{{ u.email }}</option>{% endfor %}
+    </select>
+    <div class="flex gap-2 lg:col-span-6">
+      <button class="btn btn-neutral">Filtrar</button>
+      <a href="{% url 'console_causas' %}" class="btn btn-soft">Limpiar</a>
+    </div>
+  </form>
+
+  <div class="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+    <table class="min-w-full text-sm">
+      <thead class="bg-slate-50 text-left text-slate-600"><tr><th class="px-4 py-2">Causa</th><th class="px-4 py-2">Organización</th><th class="px-4 py-2">Estado</th><th class="px-4 py-2">Actualizada</th><th class="px-4 py-2">Seguidores</th><th class="px-4 py-2">Acciones</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for c in causas %}
+        <tr>
+          <td class="px-4 py-2">
+            <div class="font-medium text-slate-900">{{ c.caratulado|default:c.rit }}</div>
+            {% if c.caratulado %}<div class="text-xs text-slate-400">{{ c.rit }}</div>{% endif %}
+          </td>
+          <td class="px-4 py-2 text-slate-600">{{ c.organization.name }}</td>
+          <td class="px-4 py-2">{{ c.get_status_display }}</td>
+          <td class="px-4 py-2 text-slate-500" title="{% if c.last_updated_at %}{{ c.last_updated_at|date:'d/m/Y H:i' }}{% endif %}">{% if c.last_updated_at %}{{ c.last_updated_at|naturaltime }}{% else %}—{% endif %}</td>
+          <td class="px-4 py-2">
+            <div class="flex flex-wrap gap-1">
+              {% for u in c.usuarios.all %}
+                <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                  {{ u.email }}
+                  <form method="post" action="{% url 'console_causa_unfollow' c.id %}" class="inline"
+                        onsubmit="return confirm('¿Desvincular a {{ u.email }} de {{ c.rit }}? La causa sigue para los demás.')">
+                    {% csrf_token %}
+                    <input type="hidden" name="user_id" value="{{ u.id }}">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button class="font-bold text-slate-400 hover:text-red-600" title="Desvincular usuario">×</button>
+                  </form>
+                </span>
+              {% empty %}<span class="text-xs text-slate-400">sin seguidores</span>{% endfor %}
+            </div>
+          </td>
+          <td class="px-4 py-2">
+            <form method="post" action="{% url 'console_causa_delete' c.id %}"
+                  onsubmit="return confirm('¿ELIMINAR DEFINITIVAMENTE la causa {{ c.rit }}? Afecta a TODOS sus seguidores y borra sus datos (trámites, PDFs indexados). No se puede deshacer.')">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="btn btn-xs btn-danger-outline">Eliminar</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Sin causas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

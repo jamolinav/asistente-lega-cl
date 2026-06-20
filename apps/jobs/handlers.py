@@ -1,0 +1,50 @@
+"""Registry de handlers del worker on-premise. Cada tipo de Job → una función."""
+from __future__ import annotations
+
+TASK_REGISTRY: dict[str, callable] = {}
+
+
+def register_handler(name: str):
+    def deco(fn):
+        TASK_REGISTRY[name] = fn
+        return fn
+    return deco
+
+
+@register_handler("chat_answer")
+def handle_chat_answer(payload: dict) -> dict:
+    from apps.chat.models import Conversation
+    from apps.chat.services import answer_question
+    from apps.llm.embeddings import LocalEmbeddingProvider
+
+    conversation = Conversation.objects.get(id=payload["conversation_id"])
+    resp = answer_question(
+        conversation=conversation, user_input=payload["user_input"],
+        embedder=LocalEmbeddingProvider(), tier=payload.get("tier", "standard"),
+        user_already_persisted=payload.get("user_already_persisted", False),
+    )
+    return {"content": resp.content, "tokens": resp.usage.total}
+
+
+@register_handler("scrape_causa")
+def handle_scrape_causa(payload: dict) -> dict:
+    import os
+
+    from django.conf import settings
+
+    from apps.causas.models import Causa
+    from apps.llm.embeddings import LocalEmbeddingProvider
+    from apps.scraping.service import scrape_and_ingest
+
+    causa = Causa.objects.get(id=payload["causa_id"])
+    download_dir = os.path.join(getattr(settings, "PDF_STORAGE_ROOT", "/tmp"), str(causa.id))
+    os.makedirs(download_dir, exist_ok=True)
+    result = scrape_and_ingest(causa, download_dir=download_dir, embedder=LocalEmbeddingProvider())
+    return {"found": result.found, "status": causa.status, "pdfs": len(result.pdf_files)}
+
+
+def process_job(job: dict) -> dict:
+    handler = TASK_REGISTRY.get(job["type"])
+    if handler is None:
+        raise ValueError(f"Sin handler para el tipo de job: {job['type']}")
+    return handler(job.get("payload") or {})

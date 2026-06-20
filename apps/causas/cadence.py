@@ -1,0 +1,132 @@
+"""Cadencia de actualización + COBRO POR USUARIO (desacoplado del scrape físico).
+
+Modelo (decisión del usuario): la causa es global/compartida. El procesamiento físico
+se hace UNA sola vez (deduplicado), pero cada seguidor paga su actualización según SU
+propia frecuencia, aunque el scrape lo gatille un tercero.
+
+Regla por causa, en cada corrida:
+  - Un seguidor está "due" de cobro si pasó su intervalo desde `last_billed_at`.
+  - Si algún due necesita datos más frescos que su cadencia (la causa está más vieja que
+    su intervalo) → se scrapea la causa UNA vez.
+  - Luego se cobra a cada due cuyos datos quedaron "servidos frescos" para su cadencia
+    (recién scrapeados o ya frescos por la cadencia de otro). Si no se pudo refrescar
+    (p. ej. PJUD caído) NO se cobra y se reintenta en la próxima corrida.
+
+Ejemplo: A=diario gatilla scrapes y paga diario; B=semanal paga su update semanal aunque
+el dato ya esté fresco por A (beneficio: datos más frescos de lo que pagó, pero no gratis).
+"""
+from __future__ import annotations
+
+import os
+from datetime import timedelta
+
+from django.utils import timezone
+
+_FREQ = {
+    "daily": timedelta(days=1),
+    "weekly": timedelta(weeks=1),
+    "biweekly": timedelta(weeks=2),
+    "monthly": timedelta(days=30),
+}
+
+
+def _interval(freq: str) -> timedelta:
+    return _FREQ.get(freq, timedelta(weeks=1))
+
+
+def _within(last_dt, freq: str, now) -> bool:
+    """True si `last_dt` está dentro del intervalo de la frecuencia (datos 'frescos')."""
+    return last_dt is not None and (now - last_dt) < _interval(freq)
+
+
+def due_causas(now=None, default_freq: str = "weekly", limit: int | None = None) -> list:
+    """Causas que toca actualizar según la frecuencia más corta entre sus seguidores.
+    (Selección de SCRAPE; el cobro por usuario lo hace run_due_updates.)"""
+    from apps.causas.models import Causa
+    from apps.notifications.models import CausaUserSettings
+
+    now = now or timezone.now()
+    out = []
+    qs = Causa.objects.filter(usuarios__isnull=False).exclude(status="processing").distinct()
+    for causa in qs:
+        freqs = list(CausaUserSettings.objects.filter(causa=causa).values_list("update_frequency", flat=True))
+        active = [f for f in freqs if f != "never"]
+        if freqs and not active:
+            continue
+        freq = min(active, key=lambda f: _interval(f)) if active else default_freq
+        if not _within(causa.last_updated_at, freq, now):
+            out.append(causa)
+            if limit and len(out) >= limit:
+                break
+    return out
+
+
+def run_due_updates(*, now=None, max_causas: int | None = None, do_scrape: bool = True,
+                    do_bill: bool = True, embedder=None, headless=None,
+                    dry_run: bool = False) -> dict:
+    """Procesa y COBRA por cadencia. Devuelve un resumen contable.
+
+    Cada seguidor paga su actualización según su frecuencia; el scrape se hace una sola
+    vez por causa cuando algún due lo necesita.
+    """
+    from django.conf import settings as dj
+    from apps.accounts.services import get_or_create_primary_org
+    from apps.billing.services import InsufficientCredit, charge
+    from apps.notifications.models import CausaUserSettings
+
+    now = now or timezone.now()
+    res = {"causas": 0, "scraped": 0, "scrape_failed": 0, "charged": 0,
+           "skipped_credit": 0, "not_refreshed": 0}
+
+    # Seguidores "due" de cobro, agrupados por causa.
+    due_by_causa: dict[int, list] = {}
+    for s in (CausaUserSettings.objects.exclude(update_frequency="never")
+              .select_related("causa", "user")):
+        if s.last_billed_at is None or (now - s.last_billed_at) >= _interval(s.update_frequency):
+            due_by_causa.setdefault(s.causa_id, []).append(s)
+
+    count = 0
+    for due_list in due_by_causa.values():
+        if max_causas and count >= max_causas:
+            break
+        causa = due_list[0].causa
+        if causa.status == "processing":
+            continue
+        res["causas"] += 1
+        count += 1
+
+        # ¿algún due necesita datos más frescos que su cadencia?
+        needs_scrape = any(not _within(causa.last_updated_at, s.update_frequency, now) for s in due_list)
+        if dry_run:
+            continue
+
+        if needs_scrape and do_scrape:
+            try:
+                from apps.scraping.service import scrape_and_ingest
+                d = os.path.join(str(dj.PDF_STORAGE_ROOT), str(causa.id))
+                r = scrape_and_ingest(causa, download_dir=d, embedder=embedder,
+                                      headless=headless, ingest=embedder is not None)
+                causa.refresh_from_db()
+                res["scraped" if r.found else "scrape_failed"] += 1
+            except Exception:  # noqa: BLE001
+                res["scrape_failed"] += 1
+
+        # Cobrar a cada due que quedó servido fresco para SU cadencia.
+        for s in due_list:
+            if not _within(causa.last_updated_at, s.update_frequency, now):
+                res["not_refreshed"] += 1
+                continue  # no se pudo refrescar para su cadencia → no cobrar, reintenta
+            if do_bill:
+                org = get_or_create_primary_org(s.user)
+                try:
+                    charge(org, "causa_update", 1, ref=f"causa:{causa.id}",
+                           details={"user_id": s.user_id, "freq": s.update_frequency,
+                                    "rit": causa.rit})
+                except InsufficientCredit:
+                    res["skipped_credit"] += 1
+                    continue  # sin saldo → no marcar; reintenta próxima corrida
+            s.last_billed_at = now
+            s.save(update_fields=["last_billed_at"])
+            res["charged"] += 1
+
+    return res

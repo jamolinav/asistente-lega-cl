@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Django
+*.log
+staticfiles/
+media/
+db.sqlite3
+
+# Datos descargados de PJUD (PDFs) — NO versionar (puede ser GB)
+storage/
+# Settings de sandbox (validación local, efímero)
+config/settings/sandbox.py
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Docker / datos locales
+pgdata/
+
+# OS / editores
+.DS_Store
+.idea/
+.vscode/

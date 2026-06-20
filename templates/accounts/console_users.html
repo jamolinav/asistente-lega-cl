@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Usuarios{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-5xl px-4 py-10">
+  <h1 class="text-2xl font-bold text-slate-900">Usuarios</h1>
+
+  <form method="post" class="mt-5 grid gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
+    {% csrf_token %}
+    <input name="full_name" placeholder="Nombre" class="rounded-lg border border-slate-300 px-3 py-2">
+    <input name="email" type="email" placeholder="correo@dominio.cl" required class="rounded-lg border border-slate-300 px-3 py-2">
+    <input name="password" type="text" placeholder="Clave (mín. 8)" required class="rounded-lg border border-slate-300 px-3 py-2">
+    <button class="btn btn-primary">Crear usuario</button>
+  </form>
+
+  <div class="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+    <table class="min-w-full text-sm">
+      <thead class="bg-slate-50 text-left text-slate-600"><tr><th class="px-4 py-2">Email</th><th class="px-4 py-2">Nombre</th><th class="px-4 py-2">Organización</th><th class="px-4 py-2">Rol</th><th class="px-4 py-2">Verif.</th><th class="px-4 py-2"></th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for u in users %}
+        <tr>
+          <td class="px-4 py-2 font-medium text-slate-900">{{ u.email }}</td>
+          <td class="px-4 py-2 text-slate-600">{{ u.full_name|default:'—' }}</td>
+          <td class="px-4 py-2 text-slate-600">{{ u.primary_membership.organization.name|default:'—' }}</td>
+          <td class="px-4 py-2">{% if u.is_superuser %}<span class="rounded-full bg-slate-900 px-2 py-0.5 text-xs text-white">superadmin</span>{% else %}usuario{% endif %}</td>
+          <td class="px-4 py-2">{% if u.email_verified %}✅{% else %}—{% endif %}</td>
+          <td class="px-4 py-2"><a href="{% url 'console_user_password' u.id %}" class="text-indigo-600 hover:underline">Cambiar clave</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,1993 @@
+[
+{
+  "model": "civil.competencia",
+  "pk": 1,
+  "fields": {
+    "nombre": "Civil"
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 1,
+  "fields": {
+    "nombre": "C.A. de Arica",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 2,
+  "fields": {
+    "nombre": "C.A. de Iquique",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 3,
+  "fields": {
+    "nombre": "C.A. de Antofagasta",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 4,
+  "fields": {
+    "nombre": "C.A. de Copiapó",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 5,
+  "fields": {
+    "nombre": "C.A. de La Serena",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 6,
+  "fields": {
+    "nombre": "C.A. de Valparaíso",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 7,
+  "fields": {
+    "nombre": "C.A. de Rancagua",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 8,
+  "fields": {
+    "nombre": "C.A. de Talca",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 9,
+  "fields": {
+    "nombre": "C.A. de Chillan",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 10,
+  "fields": {
+    "nombre": "C.A. de Concepción",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 11,
+  "fields": {
+    "nombre": "C.A. de Temuco",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 12,
+  "fields": {
+    "nombre": "C.A. de Valdivia",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 13,
+  "fields": {
+    "nombre": "C.A. de Puerto Montt",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 14,
+  "fields": {
+    "nombre": "C.A. de Coyhaique",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 15,
+  "fields": {
+    "nombre": "C.A. de Punta Arenas",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 16,
+  "fields": {
+    "nombre": "C.A. de Santiago",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.corte",
+  "pk": 17,
+  "fields": {
+    "nombre": "C.A. de San Miguel",
+    "competencia": 1
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 1,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Arica",
+    "corte": 1
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 2,
+  "fields": {
+    "nombre": "1º Juzgado De Letras de Arica ex 4°",
+    "corte": 1
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 3,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Arica",
+    "corte": 1
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 4,
+  "fields": {
+    "nombre": "2º Juzgado De Letras de Arica ex 4°",
+    "corte": 1
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 5,
+  "fields": {
+    "nombre": "3º Juzgado de Letras de Arica",
+    "corte": 1
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 6,
+  "fields": {
+    "nombre": "3º Juzgado de Letras de Arica Ex 4º",
+    "corte": 1
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 7,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. Pozo Almonte",
+    "corte": 2
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 8,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Iquique",
+    "corte": 2
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 9,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Iquique",
+    "corte": 2
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 10,
+  "fields": {
+    "nombre": "3º Juzgado de Letras de Iquique",
+    "corte": 2
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 11,
+  "fields": {
+    "nombre": "Juzgado de Letras Tocopilla",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 12,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de María Elena",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 13,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Calama",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 14,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Calama",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 15,
+  "fields": {
+    "nombre": "3º Juzgado de Letras de Calama",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 16,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Taltal",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 17,
+  "fields": {
+    "nombre": "1º Juzgado de Letras Civil de Antofagasta",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 18,
+  "fields": {
+    "nombre": "2º Juzgado de Letras Civil de Antofagasta",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 19,
+  "fields": {
+    "nombre": "3º Juzgado de Letras Civil de Antofagasta",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 20,
+  "fields": {
+    "nombre": "4 ° Juzgado de Letras Civil de Antofagasta",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 21,
+  "fields": {
+    "nombre": "Juzgado de Letras y Garantía Mejillones",
+    "corte": 3
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 22,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Chañaral",
+    "corte": 4
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 23,
+  "fields": {
+    "nombre": "Juzgado de Letras de Diego de Almagro",
+    "corte": 4
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 24,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Copiapó",
+    "corte": 4
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 25,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Copiapó",
+    "corte": 4
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 26,
+  "fields": {
+    "nombre": "3º Juzgado de Letras de Copiapó",
+    "corte": 4
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 27,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Freirina",
+    "corte": 4
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 28,
+  "fields": {
+    "nombre": "4º Juzgado de Letras de Copiapó",
+    "corte": 4
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 29,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Vallenar",
+    "corte": 4
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 30,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Vallenar",
+    "corte": 4
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 31,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Caldera",
+    "corte": 4
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 32,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de la Serena",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 33,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de la Serena",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 34,
+  "fields": {
+    "nombre": "3º Juzgado de Letras de la Serena",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 35,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Coquimbo",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 36,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Coquimbo",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 37,
+  "fields": {
+    "nombre": "3º Juzgado de Letras de Coquimbo",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 38,
+  "fields": {
+    "nombre": "Juzgado de Letras de Vicuña",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 39,
+  "fields": {
+    "nombre": "Juzgado de letras y garantía de Andacollo",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 40,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Ovalle",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 41,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Ovalle",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 42,
+  "fields": {
+    "nombre": "3º Juzgado de Letras de Ovalle",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 43,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Combarbalá",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 44,
+  "fields": {
+    "nombre": "Juzgado de Letras de Illapel",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 45,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de los Vilos",
+    "corte": 5
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 46,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Valparaíso",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 47,
+  "fields": {
+    "nombre": "2º Juzgado Civil de Valparaíso",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 48,
+  "fields": {
+    "nombre": "3º Juzgado Civil de Valparaíso",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 49,
+  "fields": {
+    "nombre": "4º Juzgado Civil de Valparaíso",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 50,
+  "fields": {
+    "nombre": "5º Juzgado Civil de Valparaíso",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 51,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Viña del Mar",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 52,
+  "fields": {
+    "nombre": "2º Juzgado Civil de Viña del Mar",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 53,
+  "fields": {
+    "nombre": "3º Juzgado Civil de Viña del Mar",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 54,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Quilpue",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 55,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Quilpue",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 56,
+  "fields": {
+    "nombre": "Juzgado de Letras de Villa Alemana",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 57,
+  "fields": {
+    "nombre": "Juzgado de Letras de Casablanca",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 58,
+  "fields": {
+    "nombre": "Juzgado de Letras de La Ligua",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 59,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Petorca",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 60,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Los Andes",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 61,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Los Andes",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 62,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de San Felipe",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 63,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de San Felipe Ex 2º",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 64,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Putaendo",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 65,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Quillota",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 66,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Quillota",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 67,
+  "fields": {
+    "nombre": "Juzgado de Letras de La Calera",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 68,
+  "fields": {
+    "nombre": "Juzgado de Letras de Limache",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 69,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de San Antonio",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 70,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de San Antonio",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 71,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Isla de Pascua",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 72,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Quintero",
+    "corte": 6
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 73,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Rancagua",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 74,
+  "fields": {
+    "nombre": "2º Juzgado Civil de Rancagua",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 75,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Rengo",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 76,
+  "fields": {
+    "nombre": "Juzgado de Letras de San Vicente de Tagua Tagua",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 77,
+  "fields": {
+    "nombre": "1º Juzgado de Letras y Gar.de Peumo",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 78,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de San Fernando",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 79,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de San Fernando",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 80,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Santa Cruz",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 81,
+  "fields": {
+    "nombre": "1º Juzgado De Letras De Santa Cruz Ex 2°",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 82,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Pichilemu",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 83,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Litueche",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 84,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Peralillo",
+    "corte": 7
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 85,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Talca",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 86,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Talca",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 87,
+  "fields": {
+    "nombre": "3º Juzgado de Letras de Talca",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 88,
+  "fields": {
+    "nombre": "4º Juzgado de Letras de Talca",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 89,
+  "fields": {
+    "nombre": "Juzgado de Letras de Constitución",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 90,
+  "fields": {
+    "nombre": "Juzgado De Letras Y Gar. de Curepto",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 91,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Curicó",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 92,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Curicó",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 93,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Curicó Ex 3°",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 94,
+  "fields": {
+    "nombre": "Juzgado De Letras Y Gar. de Licantén",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 95,
+  "fields": {
+    "nombre": "Juzgado de Letras de Molina",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 96,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Linares",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 97,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Linares",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 98,
+  "fields": {
+    "nombre": "Juzgado de Letras de San Javier",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 99,
+  "fields": {
+    "nombre": "Juzgado de Letras de Cauquenes",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 100,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Chanco",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 101,
+  "fields": {
+    "nombre": "Juzgado de Letras de Parral",
+    "corte": 8
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 102,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Chillán",
+    "corte": 9
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 103,
+  "fields": {
+    "nombre": "2º Juzgado Civil de Chillán",
+    "corte": 9
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 104,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de San Carlos",
+    "corte": 9
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 105,
+  "fields": {
+    "nombre": "Juzgado de Letras de Yungay",
+    "corte": 9
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 106,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Bulnes",
+    "corte": 9
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 107,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Coelemu",
+    "corte": 9
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 108,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Quirihue",
+    "corte": 9
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 109,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Los Angeles",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 110,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Los Angeles",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 111,
+  "fields": {
+    "nombre": "2° Juzgado de Letras de Los Angeles ex 3°",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 112,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Mulchen",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 113,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Nacimiento",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 114,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Laja",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 115,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Yumbel",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 116,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Concepción",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 117,
+  "fields": {
+    "nombre": "2º Juzgado Civil de Concepción",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 118,
+  "fields": {
+    "nombre": "3º Juzgado Civil de Concepción",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 119,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Talcahuano",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 120,
+  "fields": {
+    "nombre": "2º Juzgado Civil de Talcahuano",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 121,
+  "fields": {
+    "nombre": "Juzgado de Letras de Tomé",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 122,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Florida",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 123,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Santa Juana",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 124,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Lota",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 125,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Coronel",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 126,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Coronel",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 127,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Lebu",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 128,
+  "fields": {
+    "nombre": "Juzgado de Letras de Arauco",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 129,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Curanilahue",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 130,
+  "fields": {
+    "nombre": "Juzgado de Letras de Cañete",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 131,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. Santa Bárbara",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 132,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Cabrero",
+    "corte": 10
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 133,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Temuco",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 134,
+  "fields": {
+    "nombre": "2º Juzgado Civil de Temuco",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 135,
+  "fields": {
+    "nombre": "Juzgado de Letras de Angol",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 136,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Collipulli",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 137,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Traiguén",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 138,
+  "fields": {
+    "nombre": "Juzgado de Letras de Victoria",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 139,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Curacautin",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 140,
+  "fields": {
+    "nombre": "Juzgado de Letras Loncoche",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 141,
+  "fields": {
+    "nombre": "Juzgado de Letras de Pitrufquen",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 142,
+  "fields": {
+    "nombre": "Juzgado de Letras de Villarrica",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 143,
+  "fields": {
+    "nombre": "Juzgado de Letras de Nueva Imperial",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 144,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Pucón",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 145,
+  "fields": {
+    "nombre": "Juzgado de Letras de Lautaro",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 146,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Carahue",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 147,
+  "fields": {
+    "nombre": "3º Juzgado Civil de Temuco",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 148,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Tolten",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 149,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Puren",
+    "corte": 11
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 150,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Valdivia",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 151,
+  "fields": {
+    "nombre": "2º Juzgado Civil de Valdivia",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 152,
+  "fields": {
+    "nombre": "Juzgado de Letras de Mariquina",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 153,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Paillaco",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 154,
+  "fields": {
+    "nombre": "Juzgado de Letras Los Lagos",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 155,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Panguipulli",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 156,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de la Unión",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 157,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Río Bueno",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 158,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Osorno",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 159,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Osorno",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 160,
+  "fields": {
+    "nombre": "Juzgado de Letras de Rio Negro",
+    "corte": 12
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 161,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Puerto Montt",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 162,
+  "fields": {
+    "nombre": "2º Juzgado Civil de Puerto Montt",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 163,
+  "fields": {
+    "nombre": "Juzgado de Letras de Puerto Varas",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 164,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Calbuco",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 165,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Maullin",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 166,
+  "fields": {
+    "nombre": "Juzgado de Letras de Castro",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 167,
+  "fields": {
+    "nombre": "Juzgado de Letras de Ancud",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 168,
+  "fields": {
+    "nombre": "Juzgado de Letras y Garantía de Achao",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 169,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Chaitén",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 170,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Los Muermos",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 171,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Quellón",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 172,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Hualaihue",
+    "corte": 13
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 173,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Coyhaique",
+    "corte": 14
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 174,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Coyhaique Ex 2º",
+    "corte": 14
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 175,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de pto.Aysen",
+    "corte": 14
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 176,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Chile Chico",
+    "corte": 14
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 177,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Cochrane",
+    "corte": 14
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 178,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Puerto Cisnes",
+    "corte": 14
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 179,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Punta Arenas",
+    "corte": 15
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 180,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Punta Arenas",
+    "corte": 15
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 181,
+  "fields": {
+    "nombre": "3º Juzgado de Letras de Punta Arenas",
+    "corte": 15
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 182,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar. de Puerto Natales",
+    "corte": 15
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 183,
+  "fields": {
+    "nombre": "Juzgado de Letras y Gar.de Porvenir",
+    "corte": 15
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 184,
+  "fields": {
+    "nombre": "Juzgado de Letras y Garantía de Cabo de Hornos",
+    "corte": 15
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 185,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 186,
+  "fields": {
+    "nombre": "2º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 187,
+  "fields": {
+    "nombre": "3º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 188,
+  "fields": {
+    "nombre": "4º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 189,
+  "fields": {
+    "nombre": "5º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 190,
+  "fields": {
+    "nombre": "6º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 191,
+  "fields": {
+    "nombre": "7º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 192,
+  "fields": {
+    "nombre": "8º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 193,
+  "fields": {
+    "nombre": "9º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 194,
+  "fields": {
+    "nombre": "10º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 195,
+  "fields": {
+    "nombre": "11º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 196,
+  "fields": {
+    "nombre": "12º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 197,
+  "fields": {
+    "nombre": "13º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 198,
+  "fields": {
+    "nombre": "14º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 199,
+  "fields": {
+    "nombre": "15º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 200,
+  "fields": {
+    "nombre": "16º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 201,
+  "fields": {
+    "nombre": "17º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 202,
+  "fields": {
+    "nombre": "18º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 203,
+  "fields": {
+    "nombre": "19º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 204,
+  "fields": {
+    "nombre": "20º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 205,
+  "fields": {
+    "nombre": "21º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 206,
+  "fields": {
+    "nombre": "22º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 207,
+  "fields": {
+    "nombre": "23º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 208,
+  "fields": {
+    "nombre": "24º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 209,
+  "fields": {
+    "nombre": "25º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 210,
+  "fields": {
+    "nombre": "26º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 211,
+  "fields": {
+    "nombre": "27º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 212,
+  "fields": {
+    "nombre": "28º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 213,
+  "fields": {
+    "nombre": "29º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 214,
+  "fields": {
+    "nombre": "30º Juzgado Civil de Santiago",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 215,
+  "fields": {
+    "nombre": "Juzgado de Letras de Colina",
+    "corte": 16
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 216,
+  "fields": {
+    "nombre": "1º Juzgado Civil de San Miguel",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 217,
+  "fields": {
+    "nombre": "2º Juzgado Civil de San Miguel",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 218,
+  "fields": {
+    "nombre": "3º Juzgado Civil de San Miguel",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 219,
+  "fields": {
+    "nombre": "4º Juzgado Civil de San Miguel",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 220,
+  "fields": {
+    "nombre": "1º Juzgado Civil de Puente Alto",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 221,
+  "fields": {
+    "nombre": "1º Juzgado De Letras De Talagante",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 222,
+  "fields": {
+    "nombre": "2º Juzgado De Letras De Talagante",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 223,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Melipilla",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 224,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de Buin",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 225,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de Buin",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 226,
+  "fields": {
+    "nombre": "Juzgado de Letras de Peñaflor",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 227,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de San Bernardo",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 228,
+  "fields": {
+    "nombre": "1º Juzgado de Letras de San Bernardo Ex 3°",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 229,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de San Bernardo",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.tribunal",
+  "pk": 230,
+  "fields": {
+    "nombre": "2º Juzgado de Letras de San Bernardo Ex 3°",
+    "corte": 17
+  }
+},
+{
+  "model": "civil.librotipo",
+  "pk": 1,
+  "fields": {
+    "nombre": "C",
+    "competencia": 1
+  }
+}
+]
