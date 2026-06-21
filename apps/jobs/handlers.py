@@ -57,8 +57,27 @@ def handle_scrape_causa(payload: dict) -> dict:
     causa = Causa.objects.get(id=payload["causa_id"])
     download_dir = os.path.join(getattr(settings, "PDF_STORAGE_ROOT", "/tmp"), str(causa.id))
     os.makedirs(download_dir, exist_ok=True)
-    result = scrape_and_ingest(causa, download_dir=download_dir, embedder=LocalEmbeddingProvider())
-    return {"found": result.found, "status": causa.status, "pdfs": len(result.pdf_files)}
+    result = scrape_and_ingest(causa, download_dir=download_dir, embedder=LocalEmbeddingProvider(),
+                               force_refresh=bool(payload.get("force")))
+    # Cobro del procesamiento manual ("Procesar PJUD") — solo si se encontró la causa.
+    if result.found and payload.get("bill_service") and payload.get("user_id"):
+        try:
+            from django.contrib.auth import get_user_model
+
+            from apps.causas.billing import bill_manual_update
+            u = get_user_model().objects.filter(id=payload["user_id"]).first()
+            if u:
+                bill_manual_update(u, causa, service=payload["bill_service"])
+        except Exception:  # noqa: BLE001
+            pass
+    # Avisos urgentes al instante tras detectar trámites nuevos.
+    try:
+        from apps.notifications.service import flush_urgent_notifications
+        flush_urgent_notifications()
+    except Exception:  # noqa: BLE001
+        pass
+    return {"found": result.found, "status": causa.status, "pdfs": len(result.pdf_files),
+            "nuevos": getattr(result, "nuevos", 0)}
 
 
 def process_job(job: dict) -> dict:

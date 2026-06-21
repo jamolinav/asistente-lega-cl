@@ -3,6 +3,27 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.11.0] — 2026-06 — Procesar PJUD en la nube + cadencia robusta + modo continuo
+
+### Corregido
+- **Causas "sin info en PJUD" ya no quedan en bucle.** Antes no se les asignaba fecha de revisión y
+  se re-consultaban en cada corrida. Ahora `no_info` marca `last_scraped_at` (revisión) y la cadencia
+  decide re-scrapear por **`last_scraped_at`** (cuándo se revisó), no por `last_updated_at`. No se
+  cobran (no hubo datos) y se reintentan recién al vencer su cadencia. Los errores transitorios (PJUD
+  caído) sí se reintentan en la próxima corrida.
+
+### Agregado
+- **"Procesar PJUD" funciona en la nube.** Con `SCRAPE_ASYNC=true` el botón **encola** un job
+  `scrape_causa` que el **worker on-premise** ejecuta (abre el navegador real, scrapea, indexa, cobra
+  el procesamiento manual y dispara avisos urgentes). Gatea por heartbeat y evita duplicados. En dev
+  (`SCRAPE_ASYNC=false`) sigue inline. El cobro manual se movió a `apps/causas/billing.py` (reutilizable
+  por la vista y el worker).
+- **Modo continuo / loop del scraping** en `update_due_causas`: `--loop`, `--loop-delay` y
+  `--min-refresh` (anti-martilleo). Permite un worker continuo por cadencia, o una variante de
+  **detección rápida** (`--loop --force --no-bill --min-refresh`) que detecta trámites antes del
+  vencimiento de la cadencia sin cobrar de más (el cobro sigue por cadencia). Documentado en
+  `docs/WORKER-Y-CRON.md` con el impacto en facturación.
+
 ## [2.10.2] — 2026-06 — Home accesible para usuarios logueados
 
 ### Cambiado

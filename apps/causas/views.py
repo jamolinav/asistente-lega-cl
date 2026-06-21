@@ -358,14 +358,20 @@ def procesar_causa(request, pk):
         return redirect("causas_list")
 
     was_onboarding = causa.last_scraped_at is None  # primera vez que se procesa
+    service = "causa_onboarding" if was_onboarding else "causa_update"
+
+    # En la nube (App Service) no hay navegador ni salida a PJUD → se encola para el worker on-premise.
+    if getattr(settings, "SCRAPE_ASYNC", False):
+        return _procesar_async(request, causa, service=service, force=bool(force))
+
+    from .billing import bill_manual_update
     download_dir = os.path.join(str(settings.PDF_STORAGE_ROOT), str(causa.id))
     try:
         result = scrape_and_ingest(causa, download_dir=download_dir,
                                    embedder=LocalEmbeddingProvider())  # headless según setting (visible)
         if result.found:
             # 1ª vez = alta/indexado inicial (causa_onboarding); luego = actualización.
-            _bill_manual_update(request.user, causa,
-                                service="causa_onboarding" if was_onboarding else "causa_update")
+            bill_manual_update(request.user, causa, service=service)
             messages.success(request, f"Causa {causa.rit} procesada: {len(result.historia)} trámites, "
                                       f"{len(result.pdf_files)} PDFs indexados.")
         else:
@@ -375,24 +381,30 @@ def procesar_causa(request, pk):
     return redirect("causas_list")
 
 
-def _bill_manual_update(user, causa, *, service="causa_update"):
-    """Cobra al usuario el procesamiento que pidió y reinicia su cadencia de cobro.
+def _procesar_async(request, causa, *, service, force):
+    """Encola el procesamiento de la causa para el worker on-premise (job `scrape_causa`).
 
-    `service` = 'causa_onboarding' (1ª vez) o 'causa_update'. Si no hay saldo o la
-    tarifa es 0 (gratis), no interrumpe el flujo.
+    Gatea por heartbeat (no encola si el worker está caído) y evita duplicados (un job en
+    vuelo por causa). El worker scrapea, cobra el manual y dispara avisos urgentes.
     """
-    from django.utils import timezone
-    from apps.accounts.services import get_or_create_primary_org
-    from apps.billing.services import InsufficientCredit, charge
-    from apps.notifications.models import CausaUserSettings
-    try:
-        charge(get_or_create_primary_org(user), service, 1, ref=f"causa:{causa.id}",
-               details={"user_id": user.id, "manual": True, "rit": causa.rit})
-    except InsufficientCredit:
-        return
-    except Exception:  # noqa: BLE001
-        return
-    CausaUserSettings.objects.filter(user=user, causa=causa).update(last_billed_at=timezone.now())
+    from apps.jobs.models import Job, WorkerHeartbeat
+    from apps.jobs.services import enqueue
+
+    if not WorkerHeartbeat.is_alive(getattr(settings, "WORKER_HEARTBEAT_MAX_AGE", 120)):
+        messages.error(request, "El servicio de procesamiento on-premise no está disponible en este "
+                                "momento. Inténtalo nuevamente en unos minutos.")
+        return redirect("causas_list")
+    if Job.objects.filter(type="scrape_causa", payload__causa_id=causa.id,
+                          status__in=[Job.Status.PENDING, Job.Status.RUNNING]).exists():
+        messages.info(request, f"La causa {causa.rit} ya se está procesando. Espera el resultado.")
+        return redirect("causas_list")
+    enqueue("scrape_causa",
+            {"causa_id": causa.id, "user_id": request.user.id, "bill_service": service, "force": force},
+            organization=causa.organization)
+    Causa.objects.filter(id=causa.id).update(status=Causa.Status.PROCESSING)
+    messages.info(request, f"Procesando la causa {causa.rit} en segundo plano (on-premise). "
+                           "En unos minutos verás el resultado; actualiza la página.")
+    return redirect("causas_list")
 
 
 @login_required

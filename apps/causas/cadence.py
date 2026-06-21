@@ -55,7 +55,8 @@ def due_causas(now=None, default_freq: str = "weekly", limit: int | None = None)
         if freqs and not active:
             continue
         freq = min(active, key=lambda f: _interval(f)) if active else default_freq
-        if not _within(causa.last_updated_at, freq, now):
+        # 'Revisada' = last_scraped_at (incluye 'sin info'); evita re-consultar lo ya revisado.
+        if not _within(causa.last_scraped_at, freq, now):
             out.append(causa)
             if limit and len(out) >= limit:
                 break
@@ -66,7 +67,7 @@ def run_due_updates(*, now=None, max_causas: int | None = None, do_scrape: bool 
                     do_bill: bool = True, embedder=None, headless=None,
                     dry_run: bool = False, user=None, force: bool = False,
                     reporter=None, shard=None, session_batch: int | None = None,
-                    use_session: bool = True) -> dict:
+                    use_session: bool = True, min_refresh_seconds: int | None = None) -> dict:
     """Procesa y COBRA por cadencia. Devuelve un resumen contable.
 
     Cada seguidor paga su actualización según su frecuencia; el scrape se hace una sola
@@ -158,7 +159,12 @@ def run_due_updates(*, now=None, max_causas: int | None = None, do_scrape: bool 
             count += 1
 
             # ¿algún due necesita datos más frescos que su cadencia? (con force, siempre re-scrapea)
-            needs_scrape = force or any(not _within(causa.last_updated_at, s.update_frequency, now) for s in due_list)
+            # Se mide por last_scraped_at (cuándo se REVISÓ, no cuándo cambió) → no re-consulta lo ya visto.
+            needs_scrape = force or any(not _within(causa.last_scraped_at, s.update_frequency, now) for s in due_list)
+            # Anti-hammer (útil en --loop / --force): si se revisó hace muy poco, no re-scrapear.
+            if (needs_scrape and min_refresh_seconds and causa.last_scraped_at
+                    and (now - causa.last_scraped_at).total_seconds() < min_refresh_seconds):
+                needs_scrape = False
             _say(f"[{count}/{total}] {causa.rit} — {(causa.display_title or '')[:48]}")
             if dry_run:
                 _say("    · (dry-run) " + ("toca scrapear" if needs_scrape else "ya fresca"))

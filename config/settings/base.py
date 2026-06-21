@@ -188,6 +188,11 @@ CHAT_MAX_TOKENS = int(os.getenv("CHAT_MAX_TOKENS", "4096"))
 # Si el worker no late hace más de N segundos, on-premise se considera caído y se bloquean preguntas.
 WORKER_HEARTBEAT_MAX_AGE = int(os.getenv("WORKER_HEARTBEAT_MAX_AGE", "120"))
 
+# Scraping asíncrono: el botón "Procesar PJUD" encola un Job que procesa el worker on-premise
+# (en la nube/App Service no hay navegador ni salida a PJUD). En dev (web=worker con Chrome real)
+# puede ir inline (False). En Azure: SCRAPE_ASYNC=true.
+SCRAPE_ASYNC = env_bool("SCRAPE_ASYNC", False)
+
 # Carpeta on-premise donde el worker guarda los PDFs descargados de PJUD.
 PDF_STORAGE_ROOT = os.getenv("PDF_STORAGE_ROOT", str(BASE_DIR / "storage" / "pjud"))
 

@@ -210,9 +210,17 @@ def scrape_and_ingest(causa, *, download_dir, embedder=None, progress=None,
         result = scraper.scrape(**scrape_kwargs)
 
     if not result.found:
-        # error transitorio (con .error) → 'error' reintentable; sin error → 'no_info' legítimo.
-        causa.status = causa.Status.ERROR if result.error else causa.Status.NO_INFO
-        causa.save(update_fields=["status"])
+        # error transitorio (con .error) → 'error' reintentable (NO se marca revisión, se reintenta).
+        # sin error → 'no_info' legítimo: se marca la REVISIÓN (last_scraped_at) para respetar la
+        # cadencia y NO re-consultar la misma causa en cada corrida (evita martillar PJUD). No se
+        # toca last_updated_at (no hubo datos) → no se cobra.
+        if result.error:
+            causa.status = causa.Status.ERROR
+            causa.save(update_fields=["status"])
+        else:
+            causa.status = causa.Status.NO_INFO
+            causa.last_scraped_at = timezone.now()
+            causa.save(update_fields=["status", "last_scraped_at"])
         return result
 
     # Trámites nuevos solo si ya había datos previos (baseline). En la primera carga

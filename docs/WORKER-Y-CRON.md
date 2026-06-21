@@ -24,9 +24,17 @@ respaldo), **Tesseract OCR** con español, claves LLM, y en el `.env`
   worker, hace RAG (retrieval del pgvector del VPS + **embeddings bge-m3 locales**) y llama al LLM.
   **Sin worker conectado → la web muestra "El servicio de análisis no está disponible (on-premise
   sin conexión)".** Por eso el chat se activa recién al levantar el worker.
-- **Procesar causas en frío** (cuando se gatilla desde la web).
+- **Procesar PJUD desde la web:** el botón **"Procesar PJUD"** encola un job `scrape_causa` que el
+  worker ejecuta **on-premise** (abre el navegador real, scrapea, indexa, cobra el procesamiento y
+  dispara los avisos urgentes). Requiere **`SCRAPE_ASYNC=true`** en el App Service (en la nube no hay
+  navegador ni salida a PJUD; sin esto el botón falla). En dev local (web = worker con Chrome) puede
+  quedar inline con `SCRAPE_ASYNC=false`.
 
-Cada poll emite un **heartbeat**; si deja de latir, la web bloquea preguntas con un aviso claro.
+Cada poll emite un **heartbeat**; si deja de latir, la web bloquea preguntas/“Procesar” con un aviso claro.
+
+> **Importante:** este worker (`run_worker`) atiende el chat y el botón "Procesar PJUD". La
+> **actualización masiva por cadencia** (revisar todas las causas que tocan) la hace el comando
+> `update_due_causas` (sección 2), que también abre el navegador. Puedes correr ambos a la vez.
 
 **Correrlo (en la carpeta del proyecto, con el venv):**
 ```bash
@@ -102,6 +110,36 @@ usan navegador → corren bien desde cron en cualquier lado.
 > **En tu Mac:** `cron` no ve la sesión gráfica (Aqua), así que el de scraping (`update_due_causas`)
 > desde `crontab` puede no abrir el navegador. Para scraping programado conviene el servidor Linux
 > con Xvfb, o correrlo en tu sesión. Los otros dos sí andan por `crontab` del Mac.
+
+### Modo continuo / loop (sin cron)
+
+`update_due_causas` puede correr **en bucle** (worker continuo) en vez de por cron, con un **delay
+entre pasadas**. Dos variantes:
+
+```bash
+# (a) CONTINUO POR CADENCIA: cada 30 min revisa lo que toca y COBRA por cadencia (como el cron, pero
+#     en un proceso que queda vivo). Equivale a la actualización normal, sin depender de crontab.
+python manage.py update_due_causas --ingest --max 0 --loop --loop-delay 1800
+
+# (b) DETECCIÓN RÁPIDA (deseo "loop infinito"): revisa TODAS las causas para detectar trámites antes
+#     de que venza la cadencia, SIN cobrar por pasada (--no-bill) y SIN martillar PJUD (--min-refresh
+#     = no re-revisar una causa vista hace < N s). Loopea con un delay corto.
+python manage.py update_due_causas --ingest --max 0 --loop --loop-delay 600 \
+       --force --no-bill --min-refresh 3600
+```
+
+**¿Cómo le pega a la facturación?** El cobro **no** depende de cuántas veces se scrapee: cada
+seguidor paga su `causa_update` **según su cadencia** (`last_billed_at` + su frecuencia), no por
+pasada. Por eso la variante (b) usa `--no-bill`: detecta más rápido (los **avisos urgentes** salen
+antes y el **análisis IA** de un trámite se hace una sola vez, cacheado), pero **no cobra de más**.
+El cobro por cadencia lo sigue haciendo una corrida normal —por ejemplo la variante (a) o el cron
+diario—, que **no re-scrapea** lo que (b) ya dejó fresco (`last_scraped_at`), solo cobra a los due.
+Patrón recomendado: **(b) corriendo siempre** para alertas tempranas **+ (a)/cron una vez al día**
+para el cobro por cadencia. Sé gentil con PJUD: `--min-refresh` alto y `--loop-delay` razonable.
+
+> **Causas sin info:** ahora quedan con **fecha de revisión** (no se re-consultan en cada pasada);
+> se reintentan recién cuando vence su cadencia, y **no se cobran** (no hubo datos). Antes quedaban
+> en bucle constante.
 
 > **Configuración por usuario:** cada persona ajusta sus notificaciones en **`/notificaciones/`**
 > (cadencia, hora, solo-novedades vs reporte de estado, urgentes al instante, canal). Defaults:
