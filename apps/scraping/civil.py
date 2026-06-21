@@ -154,82 +154,99 @@ class CivilScraper(CausaScraper):
 
     def _scrape_attempt(self, *, corte_pjud, tribunal_pjud, libro_pjud, rol, anio, download_dir,
                         force_refresh=False) -> ScrapeResult:
+        """Una pasada con navegador PROPIO (lo lanza y lo cierra). Para reusar el navegador
+        entre causas (evitar el arranque en frío por causa), ver CivilSession, que mantiene
+        el browser abierto y llama a los mismos `_run_steps`."""
         from playwright.sync_api import sync_playwright
 
-        result = ScrapeResult()
         with sync_playwright() as p:
             browser, real = _launch_browser(p, self.headless)
             context = _new_context(browser, ua=None if real else BROWSER_UA)
             page = context.new_page()
             page.set_default_timeout(self.timeout_ms)
             try:
-                self._open_portal(page)
-                if not self._buscar(page, "Civil", corte_pjud, tribunal_pjud, libro_pjud, rol, anio):
-                    logger.info("[civil] Causa no encontrada en PJUD.")
-                    return result  # found=False, sin error → NO reintentar
-                self._abrir_detalle(page)
-                result.found = True
-                result.header = self._header(page)
-                result.litigantes = self._litigantes(page)
-                # Pestañas/modales secundarios (causa-level). Cada uno degrada solo si falla.
-                result.notificaciones = self._notificaciones(page)
-                result.escritos = self._escritos(page)
-                result.exhortos = self._exhortos(page)
-                result.anexos = self._anexos(page)        # modal aparte (se cierra solo)
-                result.receptor = self._receptor(page)    # modal aparte (best-effort)
-
-                # Demanda: si ya está en disco (y no forzamos), evita la navegación/descarga extra.
-                existing_demand = os.path.join(download_dir, "demanda.pdf")
-                demand_cached = (not force_refresh) and _valid_pdf(existing_demand)
-                demand_path = existing_demand if demand_cached else self._descargar_demanda_click(page, download_dir)
-
-                # Historia de CADA cuaderno (no solo el Principal).
-                self._ir_tab_historia(page)
-                cuadernos = self._cuadernos(page)
-                descargables = []
-                if not cuadernos:
-                    result.cuadernos = [{"nombre": "1 - Principal", "pjud_value": ""}]
-                    result.historia, descargables = self._historia(page, cuaderno="1 - Principal")
-                else:
-                    result.cuadernos = [{"nombre": c["nombre"], "pjud_value": str(c["index"])} for c in cuadernos]
-                    for c in cuadernos:
-                        self._sel_cuaderno(page, c["index"])
-                        h, d = self._historia(page, cuaderno=c["nombre"])
-                        result.historia += h
-                        descargables += d
-
-                cookies = {c["name"]: c["value"] for c in context.cookies()}
-                demand_item = None
-                if not demand_path:
-                    demand_item = next(
-                        (it for it in descargables if "ingreso demanda" in (it["tramite"].get("desc_tramite") or "").lower()),
-                        None) or (descargables[-1] if descargables else None)
-                # PDFs de trámites (todos los cuadernos) + anexos
-                result.pdf_files = self._descargar_pdfs(cookies, descargables, download_dir,
-                                                        demand_item=demand_item, force=force_refresh)
-                result.pdf_files += self._descargar_anexos_pdfs(cookies, result.anexos, download_dir,
-                                                                 force=force_refresh)
-                if demand_path:
-                    result.pdf_files.insert(0, {"path": demand_path, "meta": {
-                        "is_demand": True, "tramite": "Demanda", "desc_tramite": "Ingreso demanda",
-                        "cuaderno": "1 - Principal", "downloaded": not demand_cached}})
-                    result.demand_pdf = demand_path
-                else:
-                    result.demand_pdf = next((f["path"] for f in result.pdf_files if f["meta"].get("is_demand")), "")
-                logger.info("[civil] OK — %d cuaderno(s), %d trámites, %d PDFs, %d notif, %d escritos, %d exhortos, %d anexos.",
-                            len(result.cuadernos), len(result.historia), len(result.pdf_files),
-                            len(result.notificaciones), len(result.escritos), len(result.exhortos), len(result.anexos))
-                return result
-            except Exception:
-                try:
-                    page.screenshot(path=os.path.join(download_dir, "_error.png"), full_page=True)
-                    logger.warning("[civil] screenshot del error: %s/_error.png", download_dir)
-                except Exception:
-                    pass
-                raise
+                return self._run_steps(page, context, corte_pjud=corte_pjud, tribunal_pjud=tribunal_pjud,
+                                       libro_pjud=libro_pjud, rol=rol, anio=anio,
+                                       download_dir=download_dir, force_refresh=force_refresh)
             finally:
                 context.close()
                 browser.close()
+
+    def _run_steps(self, page, context, *, corte_pjud, tribunal_pjud, libro_pjud, rol, anio,
+                   download_dir, force_refresh=False) -> ScrapeResult:
+        """Pasos de UNA causa sobre una `page` ya abierta. Parte desde el portal, de modo que
+        el formulario de búsqueda queda limpio en cada causa — esto permite reusar la misma
+        `page` para varias causas sin relanzar Chrome (ver CivilSession)."""
+        result = ScrapeResult()
+        try:
+            self._open_portal(page)
+            if not self._buscar(page, "Civil", corte_pjud, tribunal_pjud, libro_pjud, rol, anio):
+                logger.info("[civil] Causa no encontrada en PJUD.")
+                return result  # found=False, sin error → NO reintentar
+            self._abrir_detalle(page)
+            result.found = True
+            result.header = self._header(page)
+            result.litigantes = self._litigantes(page)
+            # Pestañas/modales secundarios (causa-level). Cada uno degrada solo si falla.
+            result.notificaciones = self._notificaciones(page)
+            result.escritos = self._escritos(page)
+            result.exhortos = self._exhortos(page)
+            result.anexos = self._anexos(page)        # modal aparte (se cierra solo)
+            result.receptor = self._receptor(page)    # modal aparte (best-effort)
+
+            # Demanda: si ya está en disco (y no forzamos), evita la navegación/descarga extra.
+            existing_demand = os.path.join(download_dir, "demanda.pdf")
+            demand_cached = (not force_refresh) and _valid_pdf(existing_demand)
+            demand_path = existing_demand if demand_cached else self._descargar_demanda_click(page, download_dir)
+
+            # Historia de CADA cuaderno (no solo el Principal).
+            self._ir_tab_historia(page)
+            cuadernos = self._cuadernos(page)
+            descargables = []
+            if not cuadernos:
+                result.cuadernos = [{"nombre": "1 - Principal", "pjud_value": ""}]
+                result.historia, descargables = self._historia(page, cuaderno="1 - Principal")
+            else:
+                result.cuadernos = [{"nombre": c["nombre"], "pjud_value": str(c["index"])} for c in cuadernos]
+                for c in cuadernos:
+                    self._sel_cuaderno(page, c["index"])
+                    h, d = self._historia(page, cuaderno=c["nombre"])
+                    result.historia += h
+                    descargables += d
+
+            cookies = {c["name"]: c["value"] for c in context.cookies()}
+            demand_item = None
+            if not demand_path:
+                demand_item = next(
+                    (it for it in descargables if "ingreso demanda" in (it["tramite"].get("desc_tramite") or "").lower()),
+                    None) or (descargables[-1] if descargables else None)
+            # PDFs de trámites (todos los cuadernos) + anexos
+            result.pdf_files = self._descargar_pdfs(cookies, descargables, download_dir,
+                                                    demand_item=demand_item, force=force_refresh)
+            result.pdf_files += self._descargar_anexos_pdfs(cookies, result.anexos, download_dir,
+                                                            force=force_refresh)
+            if demand_path:
+                result.pdf_files.insert(0, {"path": demand_path, "meta": {
+                    "is_demand": True, "tramite": "Demanda", "desc_tramite": "Ingreso demanda",
+                    "cuaderno": "1 - Principal", "downloaded": not demand_cached}})
+                result.demand_pdf = demand_path
+            else:
+                result.demand_pdf = next((f["path"] for f in result.pdf_files if f["meta"].get("is_demand")), "")
+            logger.info("[civil] OK — %d cuaderno(s), %d trámites, %d PDFs, %d notif, %d escritos, %d exhortos, %d anexos.",
+                        len(result.cuadernos), len(result.historia), len(result.pdf_files),
+                        len(result.notificaciones), len(result.escritos), len(result.exhortos), len(result.anexos))
+            return result
+        except Exception:
+            try:
+                page.screenshot(path=os.path.join(download_dir, "_error.png"), full_page=True)
+                logger.warning("[civil] screenshot del error: %s/_error.png", download_dir)
+            except Exception:
+                pass
+            raise
+
+    def open_session(self) -> "CivilSession":
+        """Abre una sesión que REUSA un mismo navegador entre causas (ver CivilSession)."""
+        return CivilSession(self).open()
 
     # ── helper de diagnóstico: opciones reales de los combobox ────────────────
     def list_options(self, corte: str = None) -> dict:
@@ -717,3 +734,54 @@ class CivilScraper(CausaScraper):
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("[civil] error anexo %d: %s", i, exc)
         return files
+
+
+class CivilSession:
+    """Sesión de scraping que REUSA un mismo navegador (Chrome real) entre causas, en vez de
+    lanzarlo y cerrarlo por cada una — eso elimina el arranque en frío de Chrome por causa, que
+    es el grueso de la pausa entre causas. Cada causa parte desde el portal (formulario limpio).
+    El runner la RECICLA cada N causas y ante error (un browser en mal estado se sana solo al
+    relanzarlo, y refresca cookies/sesión); ver apps.causas.cadence.run_due_updates.
+    """
+    codigo = "civil"
+
+    def __init__(self, scraper: "CivilScraper"):
+        self.s = scraper
+        self._p = self._browser = self._context = self._page = None
+
+    def open(self) -> "CivilSession":
+        from playwright.sync_api import sync_playwright
+        self._p = sync_playwright().start()
+        self._browser, real = _launch_browser(self._p, self.s.headless)
+        self._context = _new_context(self._browser, ua=None if real else BROWSER_UA)
+        self._page = self._context.new_page()
+        self._page.set_default_timeout(self.s.timeout_ms)
+        return self
+
+    def scrape(self, *, corte_pjud, tribunal_pjud, libro_pjud, rol, anio, download_dir,
+               force_refresh=False) -> ScrapeResult:
+        """Una causa sobre el navegador compartido. Los errores de configuración (datos ≠ PJUD)
+        devuelven found=False sin reintentar; cualquier otra excepción se propaga para que el
+        runner recicle la sesión y reintente en un navegador fresco."""
+        os.makedirs(download_dir, exist_ok=True)
+        try:
+            return self.s._run_steps(self._page, self._context, corte_pjud=corte_pjud,
+                                     tribunal_pjud=tribunal_pjud, libro_pjud=libro_pjud, rol=rol,
+                                     anio=anio, download_dir=download_dir, force_refresh=force_refresh)
+        except ScrapeConfigError as exc:
+            logger.warning("[civil] %s", exc)
+            return ScrapeResult(found=False, error=str(exc))
+
+    def recycle(self) -> "CivilSession":
+        self.close()
+        return self.open()
+
+    def close(self):
+        for fn in (lambda: self._context and self._context.close(),
+                   lambda: self._browser and self._browser.close(),
+                   lambda: self._p and self._p.stop()):
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                pass
+        self._p = self._browser = self._context = self._page = None

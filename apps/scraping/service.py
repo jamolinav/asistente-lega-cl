@@ -141,7 +141,8 @@ def _persist_fechas(causa, pdf_files, download_dir, *, progress=None) -> int:
 
 
 def scrape_and_ingest(causa, *, download_dir, embedder=None, progress=None,
-                      headless=None, max_pdfs=0, ingest=True, notify=True, force_refresh=False):
+                      headless=None, max_pdfs=0, ingest=True, notify=True, force_refresh=False,
+                      session=None):
     """Scrapea la causa, persiste sus entidades y (si ingest) reindexa sus PDFs.
 
     `notify=False` (carga inicial / baseline): persiste todo SIN generar notificaciones,
@@ -167,14 +168,18 @@ def scrape_and_ingest(causa, *, download_dir, embedder=None, progress=None,
 
     if progress:
         progress(phase="scraping_metadata", percent=20, message="Leyendo la causa en PJUD...")
-    from django.conf import settings as _settings
-    scraper = get_scraper(causa.competencia.codigo, headless=headless, max_pdfs=max_pdfs,
-                          retries=getattr(_settings, "SCRAPER_RETRIES", 3),
-                          retry_delay=getattr(_settings, "SCRAPER_RETRY_DELAY", 30))
-    result = scraper.scrape(
+    scrape_kwargs = dict(
         corte_pjud=causa.corte.pjud_value, tribunal_pjud=causa.tribunal.pjud_value,
         libro_pjud=causa.libro_tipo.pjud_value, rol=causa.rol, anio=causa.anio,
         download_dir=download_dir, force_refresh=force_refresh)
+    if session is not None:
+        result = session.scrape(**scrape_kwargs)  # navegador REUSADO entre causas
+    else:
+        from django.conf import settings as _settings
+        scraper = get_scraper(causa.competencia.codigo, headless=headless, max_pdfs=max_pdfs,
+                              retries=getattr(_settings, "SCRAPER_RETRIES", 3),
+                              retry_delay=getattr(_settings, "SCRAPER_RETRY_DELAY", 30))
+        result = scraper.scrape(**scrape_kwargs)
 
     if not result.found:
         # error transitorio (con .error) → 'error' reintentable; sin error → 'no_info' legítimo.

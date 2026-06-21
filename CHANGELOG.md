@@ -3,6 +3,24 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.6.0] — 2026-06 — Sesión de navegador reutilizable (scraping más rápido)
+
+### Agregado
+- **Modo sesión** en `update_due_causas`: reusa un mismo navegador (Chrome real) para varias
+  causas en vez de lanzar y cerrar uno por causa — elimina el **arranque en frío por causa**, que
+  era el grueso de la pausa entre causas. El navegador se **recicla cada N causas**
+  (`SCRAPER_SESSION_BATCH`, default 10) y **ante error** (un browser en mal estado se sana solo al
+  relanzarlo, y refresca cookies/sesión), con **reintento** de esa causa en un navegador nuevo.
+- **`--shard i/N`**: reparte las causas entre procesos para correr en paralelo desde terminales
+  aparte (ej. `--shard 0/2` en una y `--shard 1/2` en otra). Reparto disjunto y determinista.
+- Flags `--session-batch N` (override del lote por navegador) y `--no-session` (un navegador por
+  causa, para depurar). Setting `SCRAPER_SESSION_BATCH`.
+
+### Nota
+- Mantén la concurrencia baja (2-3 shards): cada Chrome real pesa y PJUD no se debe martillar.
+- El reuso de navegador en vivo (cerrar modal / volver al formulario limpio por causa) se valida
+  contra PJUD; la lógica de sesión/reciclaje/shard está validada en sandbox (13 checks).
+
 ## [2.5.1] — 2026-06 — Logs de progreso en la actualización
 
 ### Agregado

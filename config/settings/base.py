@@ -187,6 +187,10 @@ SCRAPER_HEADLESS = env_bool("SCRAPER_HEADLESS", False)
 # (como hace Selenium) evade esa protección. "chrome" = Google Chrome del sistema;
 # "msedge" = Edge; "" = Chromium incluido. Requiere ese navegador instalado.
 SCRAPER_BROWSER_CHANNEL = os.getenv("SCRAPER_BROWSER_CHANNEL", "chrome")
+# Sesión: nº de causas que comparten un mismo navegador antes de reciclarlo (cerrar+reabrir).
+# Reusar el navegador evita el arranque en frío por causa; reciclar cada N acota memoria y
+# refresca la sesión/cookies. 0/1 = un navegador por causa (comportamiento antiguo).
+SCRAPER_SESSION_BATCH = int(os.getenv("SCRAPER_SESSION_BATCH", "10"))
 
 # Causa global compartida: ventana mínima de frescura para NO re-scrapear una causa
 # que otro seguidor ya actualizó hace poco (deduplicación del procesamiento físico).

@@ -19,6 +19,12 @@ class Command(BaseCommand):
         parser.add_argument("--ingest", action="store_true", help="Reindexa PDFs (embeddings locales).")
         parser.add_argument("--no-bill", action="store_true", help="No cobra (solo actualiza).")
         parser.add_argument("--no-scrape", action="store_true", help="No scrapea (solo cobra lo ya fresco).")
+        parser.add_argument("--shard", default="",
+                            help="Reparte entre procesos: i/N (ej. corre 0/2 y 1/2 en terminales aparte).")
+        parser.add_argument("--session-batch", type=int, default=None,
+                            help="Causas por navegador antes de reciclarlo (default SCRAPER_SESSION_BATCH=10).")
+        parser.add_argument("--no-session", action="store_true",
+                            help="Un navegador por causa (sin reuso); más lento, para depurar.")
 
     def handle(self, *args, **o):
         from apps.causas.cadence import run_due_updates
@@ -40,6 +46,8 @@ class Command(BaseCommand):
             max_causas=o["max"], dry_run=o["dry_run"], user=user, force=o["force"],
             do_scrape=not o["no_scrape"], do_bill=not o["no_bill"], embedder=embedder,
             reporter=lambda m: self.stdout.write(m),
+            shard=o["shard"] or None, session_batch=o["session_batch"],
+            use_session=not o["no_session"],
         )
         self.stdout.write(self.style.SUCCESS(
             "Cadencia: "
