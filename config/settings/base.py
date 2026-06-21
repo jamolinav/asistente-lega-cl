@@ -99,6 +99,13 @@ DATABASES = {
         "PASSWORD": os.getenv("POSTGRES_PASSWORD", "asistente"),
         "HOST": os.getenv("POSTGRES_HOST", "127.0.0.1"),
         "PORT": os.getenv("POSTGRES_PORT", "5432"),
+        # sslmode: en Azure, el App Service llega al Postgres por el túnel (Hybrid Connection +
+        # azbridge), ya cifrado por el Relay. El SSL a nivel Postgres estorba ese handshake
+        # ("invalid response to SSL negotiation") → POSTGRES_SSLMODE=disable en producción.
+        # Local/dev: "prefer" (intenta y cae a texto plano).
+        "OPTIONS": {"sslmode": os.getenv("POSTGRES_SSLMODE", "prefer")},
+        # Reusa conexiones para amortiguar la latencia del cruce Brasil↔Chile.
+        "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
     }
 }
 
