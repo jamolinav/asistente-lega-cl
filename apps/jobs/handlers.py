@@ -57,8 +57,14 @@ def handle_scrape_causa(payload: dict) -> dict:
     causa = Causa.objects.get(id=payload["causa_id"])
     download_dir = os.path.join(getattr(settings, "PDF_STORAGE_ROOT", "/tmp"), str(causa.id))
     os.makedirs(download_dir, exist_ok=True)
-    result = scrape_and_ingest(causa, download_dir=download_dir, embedder=LocalEmbeddingProvider(),
-                               force_refresh=bool(payload.get("force")))
+    try:
+        result = scrape_and_ingest(causa, download_dir=download_dir, embedder=LocalEmbeddingProvider(),
+                                   force_refresh=bool(payload.get("force")))
+    except Exception:
+        # Si el scrape revienta (p.ej. falta Playwright en el worker), no dejar la causa
+        # colgada en 'processing': márcala 'error' para que se pueda reintentar desde la web.
+        Causa.objects.filter(id=causa.id, status=Causa.Status.PROCESSING).update(status=Causa.Status.ERROR)
+        raise
     # Cobro del procesamiento manual ("Procesar PJUD") — solo si se encontró la causa.
     if result.found and payload.get("bill_service") and payload.get("user_id"):
         try:

@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.11.1] — 2026-06 — Robustez: scrape async no deja la causa "colgada"
+
+### Corregido
+- Si el worker falla al scrapear un job `scrape_causa` (p.ej. falta Playwright en el worker), la causa
+  ya no queda atascada en estado `processing`: se marca `error` para poder reintentar desde la web.
+
+> **Operación:** el worker on-premise necesita `pip install -r requirements/worker.txt` (incluye
+> **Playwright**, que NO está en el `base.txt` del App Service) + `python -m playwright install chromium`.
+> El App Service debe tener `SCRAPE_ASYNC=true` para **encolar** (nunca scrapea en la nube).
+
 ## [2.11.0] — 2026-06 — Procesar PJUD en la nube + cadencia robusta + modo continuo
 
 ### Corregido
