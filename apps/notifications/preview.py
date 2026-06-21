@@ -1,9 +1,12 @@
-"""Generación del correo de novedades de v2 para una causa (reutilizable por los comandos
-de previsualización y de comparación v1↔v2).
+"""Generación del correo de novedades de v2 para una o varias causas (reutilizable por los
+comandos de previsualización y de comparación v1↔v2).
 
 Cómo se definen los "trámites nuevos" sin tener historia precargada: por FECHA. Se toman los
 trámites desde una fecha de corte (`desde`, p. ej. la fecha de la última revisión de v1) o los
 últimos N. Son datos reales de v2; no se inventa nada.
+
+Nota: un digest agrupa VARIAS causas en un mismo correo (igual que v1), por eso el núcleo
+trabaja con una lista de RITs.
 """
 from __future__ import annotations
 
@@ -20,21 +23,8 @@ def _to_date(s):
     return None
 
 
-def generar_correo_v2(rit, *, user_email="", desde="", ultimos=5, no_ai=False):
-    """Devuelve {causa, subject, text, html, n} del correo v2 de una causa, o None si no existe.
-    Toma los trámites desde `desde` (dd/mm/aaaa) o los últimos `ultimos`, y corre el análisis IA."""
-    from django.conf import settings
-    from apps.causas.models import Causa, Historia
-    from apps.notifications.digests import build_digest, build_digest_html
-    from apps.notifications.models import NotificationDigestSettings
-
-    causa = Causa.objects.filter(rit__iexact=(rit or "").strip()).first()
-    if not causa:
-        return None
-    user = None
-    if user_email:
-        from django.contrib.auth import get_user_model
-        user = get_user_model().objects.filter(email=user_email.strip().lower()).first()
+def _items_for_causa(causa, desde, ultimos, no_ai):
+    from apps.causas.models import Historia
 
     tramites = list(Historia.objects.filter(cuaderno__causa=causa).order_by("-id"))
     d = _to_date(desde) if desde else None
@@ -42,7 +32,6 @@ def generar_correo_v2(rit, *, user_email="", desde="", ultimos=5, no_ai=False):
         sel = [h for h in tramites if (_to_date(h.fec_tramite) or datetime(1900, 1, 1).date()) >= d]
     else:
         sel = tramites[: max(1, ultimos)]
-
     items = []
     for h in sel:
         ai, rel = {}, "normal"
@@ -58,6 +47,31 @@ def generar_correo_v2(rit, *, user_email="", desde="", ultimos=5, no_ai=False):
         items.append(SimpleNamespace(
             causa=causa, relevance=rel,
             payload={"tramite": h.tramite, "fec_tramite": h.fec_tramite, "folio": h.folio, "ai": ai}))
+    return items
+
+
+def generar_correo_v2_multi(rits, *, user_email="", desde="", ultimos=5, no_ai=False):
+    """Digest v2 que cubre VARIAS causas (como el de v1). Devuelve {causas, subject, text, html, n}
+    o None si ninguna existe en v2."""
+    from django.conf import settings
+    from apps.causas.models import Causa
+    from apps.notifications.digests import build_digest, build_digest_html
+    from apps.notifications.models import NotificationDigestSettings
+
+    user = None
+    if user_email:
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.filter(email=user_email.strip().lower()).first()
+
+    causas, items = [], []
+    for rit in rits:
+        causa = Causa.objects.filter(rit__iexact=(rit or "").strip()).first()
+        if not causa:
+            continue
+        causas.append(causa)
+        items += _items_for_causa(causa, desde, ultimos, no_ai)
+    if not causas:
+        return None
 
     cfg = NotificationDigestSettings.get_solo()
     if not cfg.app_base_url:
@@ -65,4 +79,13 @@ def generar_correo_v2(rit, *, user_email="", desde="", ultimos=5, no_ai=False):
     name = (user.full_name or user.email) if user else "abogado(a)"
     subject, text = build_digest(name, items, cfg)
     html = build_digest_html(name, items, cfg)
-    return {"causa": causa, "subject": subject, "text": text, "html": html, "n": len(sel)}
+    return {"causas": causas, "subject": subject, "text": text, "html": html, "n": len(items)}
+
+
+def generar_correo_v2(rit, *, user_email="", desde="", ultimos=5, no_ai=False):
+    """Versión de una sola causa (devuelve además `causa` para los comandos que la usan)."""
+    res = generar_correo_v2_multi([rit], user_email=user_email, desde=desde, ultimos=ultimos, no_ai=no_ai)
+    if res is None:
+        return None
+    res["causa"] = res["causas"][0]
+    return res

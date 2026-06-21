@@ -31,19 +31,29 @@ class Command(BaseCommand):
         parser.add_argument("--out", default="comparacion_correo.html", help="Ruta del HTML comparativo.")
 
     def handle(self, *args, **o):
-        from apps.notifications.preview import generar_correo_v2
+        import re
+        from apps.notifications.preview import generar_correo_v2_multi
 
-        v2 = generar_correo_v2(o["rit"], user_email=o["user"], desde=o["desde"],
-                               ultimos=o["ultimos"], no_ai=o["no_ai"])
-        if v2 is None:
-            raise CommandError(f"No encontré la causa {o['rit']} en v2.")
         v1 = self._correo_v1(o)
+        # v2 debe cubrir las MISMAS causas que el correo de v1 (un digest agrupa varias causas).
+        # Si v1 no se encuentra, cae al RIT pedido. Los RIT se extraen de causa_ids de v1
+        # (que pueden venir con prefijo, ej "209-C-6129-2022" → C-6129-2022).
+        rits = [o["rit"]]
+        if v1 and v1.get("causa_ids"):
+            found = re.findall(r"[A-Z]-\d+-\d+", str(v1["causa_ids"]))
+            if found:
+                rits = found
+        v2 = generar_correo_v2_multi(rits, user_email=o["user"], desde=o["desde"],
+                                     ultimos=o["ultimos"], no_ai=o["no_ai"])
+        if v2 is None:
+            raise CommandError(f"No encontré en v2 ninguna de las causas: {', '.join(rits)}")
 
         with open(o["out"], "w", encoding="utf-8") as fh:
             fh.write(self._render(o["rit"], v1, v2))
         self.stdout.write(self.style.SUCCESS(
             f"Comparación escrita en {o['out']} (ábrela en el navegador). "
-            f"v1: {'encontrado' if v1 else 'NO encontrado'} · v2: {v2['n']} trámite(s)."))
+            f"v1: {(str(v1.get('causas_count')) + ' causa(s)') if v1 else 'NO encontrado'} · "
+            f"v2: {len(v2['causas'])} causa(s), {v2['n']} trámite(s)."))
 
     def _correo_v1(self, o):
         """Lee de v1 la última notificación enviada que incluya este RIT (subject + message)."""
@@ -63,12 +73,13 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.WARNING("Sin conexión a v1 (--v1-dsn / V1_DATABASE_URL): solo muestro v2."))
                 return None
             cur = con.cursor()
-            cur.execute("SELECT sent_at, subject, message, causa_ids FROM civil_notificationsentlog "
-                        "ORDER BY sent_at DESC")
+            cur.execute("SELECT sent_at, subject, message, causa_ids, causas_count "
+                        "FROM civil_notificationsentlog ORDER BY sent_at DESC")
             rit = o["rit"].strip().lower()
-            for sent_at, subject, message, cids in cur.fetchall():
+            for sent_at, subject, message, cids, ccount in cur.fetchall():
                 if rit in (str(cids) or "").lower():
-                    return {"sent_at": sent_at, "subject": subject, "message": message}
+                    return {"sent_at": sent_at, "subject": subject, "message": message,
+                            "causa_ids": cids, "causas_count": ccount}
             return None
         except Exception as exc:  # noqa: BLE001
             self.stderr.write(self.style.WARNING(f"No pude leer la notificación de v1: {exc}"))
@@ -78,6 +89,8 @@ class Command(BaseCommand):
                 con.close()
 
     def _render(self, rit, v1, v2):
+        n_v1 = (v1.get("causas_count") if v1 else 0) or 0
+        n_v2 = len(v2.get("causas", []))
         if v1:
             msg = v1.get("message") or ""
             is_html = "<" in msg and ">" in msg and any(t in msg.lower() for t in
@@ -94,8 +107,9 @@ class Command(BaseCommand):
             "<!doctype html><meta charset='utf-8'>"
             "<div style='font-family:Arial,Helvetica,sans-serif;padding:18px;color:#0f172a;background:#f8fafc'>"
             f"<h2 style='margin:0 0 4px'>Comparación de correo — {_esc(rit)}</h2>"
-            "<p style='color:#64748b;margin:0 0 16px'>Izquierda: lo que envió la versión 1 (real). "
-            "Derecha: lo que genera la versión 2 (con análisis IA).</p>"
+            f"<p style='color:#64748b;margin:0 0 16px'>Izquierda: lo que envió la versión 1 (real, "
+            f"{n_v1} causa(s)). Derecha: lo que genera la versión 2 ({n_v2} causa(s), con análisis IA). "
+            "Un correo agrupa varias causas, por eso ambos lados cubren el mismo conjunto.</p>"
             "<div style='display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap'>"
             "<div style='flex:1;min-width:340px'>"
             "<div style='font-size:13px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px'>Versión 1</div>"
