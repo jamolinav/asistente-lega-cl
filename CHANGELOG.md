@@ -3,6 +3,24 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.8.0] — 2026-06 — UX del chat: progreso, fecha/hora y preguntas sugeridas
+
+### Agregado
+- **Feedback de progreso en lenguaje no técnico.** Mientras el worker on-premise procesa una
+  pregunta, el indicador del chat va mostrando en qué está ("Analizando tu consulta…", "Buscando
+  en los documentos de la causa…", "Revisando los antecedentes…", "Afinando la respuesta…") en
+  lugar de solo "En cola…". El worker reporta el avance vía `update_progress` y el front lo refleja
+  en el polling de estado (ya existente).
+- **Fecha y hora en cada mensaje** del chat (hora si es de hoy; día + hora si es anterior).
+- **Panel de preguntas sugeridas** (FAQ clicable) que orienta al usuario sobre qué puede preguntar.
+  Configurable desde el admin (modelo `chat.SuggestedQuestion`: texto, alcance causa/general/ambas,
+  orden, activación). Se siembran 7 por defecto y se ocultan una vez que la conversación arranca.
+
+### Técnico
+- `answer_question(..., progress=callback)`: callback opcional para reportar fases; el handler
+  `chat_answer` lo arma a partir del `_job_id` (inyectado por `process_job`).
+- Migraciones `chat.0002` (modelo) y `chat.0003` (seed de preguntas por defecto, idempotente).
+
 ## [2.7.1] — 2026-06 — Preparación para despliegue en Azure App Service
 
 ### Agregado

@@ -59,9 +59,20 @@ def new_conversation(request):
 
 @login_required
 def conversation_detail(request, pk):
+    from django.db.models import Q
+    from django.utils import timezone
+
+    from .models import SuggestedQuestion
+
     convo = get_object_or_404(Conversation, pk=pk, user=request.user)
-    msgs = [{"role": m.role, "content": m.content} for m in convo.messages.all()]
-    return render(request, "chat/conversation.html", {"conversation": convo, "messages_json": msgs})
+    msgs = [{"role": m.role, "content": m.content,
+             "ts": timezone.localtime(m.created_at).isoformat()} for m in convo.messages.all()]
+    scope = "causa" if convo.causa_id else "general"
+    suggested = list(SuggestedQuestion.objects.filter(is_active=True)
+                     .filter(Q(scope=scope) | Q(scope="ambas"))
+                     .values_list("text", flat=True)[:8])
+    return render(request, "chat/conversation.html",
+                  {"conversation": convo, "messages_json": msgs, "suggested": suggested})
 
 
 @login_required

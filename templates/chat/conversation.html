@@ -32,6 +32,17 @@
 
   <div id="msgList" class="flex-1 space-y-3 overflow-y-auto py-4"></div>
 
+  {% if suggested %}
+  <div id="suggBox" class="pt-1">
+    <p class="px-1 pb-1.5 text-xs text-slate-400">Prueba preguntando:</p>
+    <div class="flex flex-wrap gap-2">
+      {% for q in suggested %}
+      <button type="button" class="sugg rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-left text-xs text-indigo-700 transition hover:bg-indigo-100">{{ q }}</button>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
   <form id="chatForm" method="post" action="{% url 'chat_post' conversation.pk %}" class="flex gap-2 pt-2">
     {% csrf_token %}
     <input id="msgInput" name="message" autocomplete="off" placeholder="Escribe tu pregunta…"
@@ -58,14 +69,25 @@
     if(window.marked && window.DOMPurify) return DOMPurify.sanitize(marked.parse(t));
     return esc(t).replace(/\n/g,'<br>');
   }
-  function bubble(role, content, isMd){
+  function fmtTs(ts){
+    const d = ts ? new Date(ts) : new Date();
+    if(isNaN(d.getTime())) return '';
+    const today = new Date();
+    const sameDay = d.toDateString() === today.toDateString();
+    const hm = d.toLocaleTimeString('es-CL', {hour:'2-digit', minute:'2-digit'});
+    return sameDay ? hm : d.toLocaleDateString('es-CL', {day:'2-digit', month:'short'}) + ' ' + hm;
+  }
+  function bubble(role, content, isMd, ts){
     const wrap = document.createElement('div');
-    wrap.className = 'flex ' + (role==='user' ? 'justify-end' : '');
+    wrap.className = 'flex flex-col ' + (role==='user' ? 'items-end' : 'items-start');
     const b = document.createElement('div');
     b.className = 'bubble max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ' +
       (role==='user' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-800');
     b.innerHTML = isMd ? md(content) : esc(content);
-    wrap.appendChild(b); list.appendChild(wrap);
+    const time = document.createElement('div');
+    time.className = 'mt-0.5 px-1 text-[11px] text-slate-400';
+    time.textContent = fmtTs(ts);
+    wrap.appendChild(b); wrap.appendChild(time); list.appendChild(wrap);
     list.scrollTop = list.scrollHeight;
     return wrap;
   }
@@ -80,9 +102,16 @@
   const stateUrl = "{% url 'chat_state' conversation.pk %}";
   let polling = false;
 
-  (JSON.parse(document.getElementById('initMsgs').textContent) || []).forEach(m =>
-    bubble(m.role, m.content, m.role!=='user'));
+  const suggBox = document.getElementById('suggBox');
+  const initMsgs = JSON.parse(document.getElementById('initMsgs').textContent) || [];
+  initMsgs.forEach(m => bubble(m.role, m.content, m.role!=='user', m.ts));
   if(!list.children.length) bubble('assistant','¡Hola! Pregúntame sobre esta causa. 👋', false);
+  // Las preguntas sugeridas orientan al inicio; se ocultan una vez que ya hubo conversación.
+  if(suggBox && initMsgs.some(m => m.role==='user')) suggBox.style.display = 'none';
+  if(suggBox) suggBox.querySelectorAll('.sugg').forEach(b => b.addEventListener('click', () => {
+    input.value = b.textContent.trim();
+    if(form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', {cancelable:true}));
+  }));
 
   function setBusy(b){ input.disabled=b; btn.disabled=b; if(!b) input.focus(); }
   function inflight(s){ return s==='running' || s==='pending' || s==='queued'; }
@@ -111,6 +140,7 @@
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = input.value.trim(); if(!text) return;
+    if(suggBox) suggBox.style.display = 'none';
     bubble('user', text, false);
     input.value=''; setBusy(true);
     const t = typing();

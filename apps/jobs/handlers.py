@@ -15,13 +15,21 @@ def register_handler(name: str):
 def handle_chat_answer(payload: dict) -> dict:
     from apps.chat.models import Conversation
     from apps.chat.services import answer_question
+    from apps.jobs.services import update_progress
     from apps.llm.embeddings import LocalEmbeddingProvider
+
+    job_id = payload.get("_job_id")
+    progress = None
+    if job_id is not None:
+        def progress(*, phase=None, percent=None, message=None):
+            update_progress(job_id, phase=phase, percent=percent, message=message)
 
     conversation = Conversation.objects.get(id=payload["conversation_id"])
     resp = answer_question(
         conversation=conversation, user_input=payload["user_input"],
         embedder=LocalEmbeddingProvider(), tier=payload.get("tier", "standard"),
         user_already_persisted=payload.get("user_already_persisted", False),
+        progress=progress,
     )
     return {"content": resp.content, "tokens": resp.usage.total}
 
@@ -47,4 +55,7 @@ def process_job(job: dict) -> dict:
     handler = TASK_REGISTRY.get(job["type"])
     if handler is None:
         raise ValueError(f"Sin handler para el tipo de job: {job['type']}")
-    return handler(job.get("payload") or {})
+    payload = job.get("payload") or {}
+    if job.get("id") is not None:
+        payload = {**payload, "_job_id": job["id"]}  # para reportar progreso al usuario
+    return handler(payload)

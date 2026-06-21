@@ -39,13 +39,22 @@ def make_retriever(embedder, accessible_causa_ids):
 
 def answer_question(*, conversation, user_input, provider=None, tier=STANDARD,
                     embedder=None, retriever=None, persist=True, tool_names=None,
-                    max_iterations=6, bill=True, user_already_persisted=False):
+                    max_iterations=6, bill=True, user_already_persisted=False, progress=None):
     """Responde una pregunta del usuario usando el loop agéntico + tools.
 
     Devuelve el LLMResponse final. Persiste los mensajes y las invocaciones de tools.
     `user_already_persisted=True` (modo async): el mensaje del usuario ya fue creado por
     el web al encolar el job → no se vuelve a guardar ni a anexar al historial.
+    `progress(phase=, percent=, message=)` (opcional): callback para reportar avance en
+    lenguaje no técnico (lo usa el worker para alimentar el indicador del chat).
     """
+    def _report(phase, percent, message):
+        if progress:
+            try:
+                progress(phase=phase, percent=percent, message=message)
+            except Exception:
+                pass
+
     org = conversation.organization
     if provider is None:
         provider = get_provider()
@@ -73,8 +82,17 @@ def answer_question(*, conversation, user_input, provider=None, tier=STANDARD,
     tools = tool_defs(tool_names)
 
     invocations = []
+    _phase_msgs = [
+        "Buscando en los documentos de la causa…",
+        "Revisando los antecedentes…",
+        "Afinando la respuesta…",
+    ]
+    _step = {"n": 0}
 
     def executor(name, args):
+        i = min(_step["n"], len(_phase_msgs) - 1)
+        _report("working", min(45 + _step["n"] * 15, 80), _phase_msgs[i])
+        _step["n"] += 1
         t0 = time.time()
         res = execute(name, args, ctx)
         invocations.append((name, args, res, int((time.time() - t0) * 1000)))
@@ -91,6 +109,7 @@ def answer_question(*, conversation, user_input, provider=None, tier=STANDARD,
                 ChatMessage.objects.create(conversation=conversation, role="assistant", content=msg, provider="system")
             return LLMResponse(content=msg, provider="system")
 
+    _report("thinking", 20, "Analizando tu consulta…")
     final, _ = run_agent(
         provider, system=system, messages=history, tools=tools,
         tool_executor=executor, model=model, max_iterations=max_iterations,

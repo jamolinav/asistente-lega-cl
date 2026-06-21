@@ -45,6 +45,35 @@ class ChatMessage(models.Model):
         return f"{self.role}: {self.content[:40]}"
 
 
+class SuggestedQuestion(models.Model):
+    """Preguntas sugeridas (FAQ clicable) que orientan al usuario sobre qué puede preguntar.
+
+    Configurable desde el admin: texto, alcance (dentro de una causa / conversación general /
+    ambas), orden y activación. La UI las muestra como chips que, al hacer clic, envían la pregunta.
+    """
+
+    SCOPE_CHOICES = [
+        ("causa", "En una causa"),
+        ("general", "Conversación general"),
+        ("ambas", "Ambas"),
+    ]
+
+    text = models.CharField(max_length=200, help_text="La pregunta tal como se le muestra al usuario.")
+    scope = models.CharField(
+        max_length=10, choices=SCOPE_CHOICES, default="ambas",
+        help_text="Dónde mostrarla: dentro de una causa, en conversación general, o en ambas.")
+    order = models.PositiveIntegerField(default=0, help_text="Orden de aparición (menor primero).")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "pregunta sugerida"
+        verbose_name_plural = "preguntas sugeridas"
+
+    def __str__(self) -> str:
+        return self.text
+
+
 class ToolInvocation(models.Model):
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="tool_invocations")
     message = models.ForeignKey(ChatMessage, on_delete=models.SET_NULL, null=True, blank=True, related_name="tool_invocations")
