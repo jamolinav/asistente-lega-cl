@@ -3,6 +3,24 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.5.0] — 2026-06 — Actualización incremental (eficiencia de scraping)
+
+### Mejorado
+- Revisar una causa ya cargada ahora es **incremental**. Si no hay cambios, el sistema **no
+  re-descarga** sus PDF (ya están en disco), **no re-indexa** (los chunks ya existen) ni vuelve
+  a correr OCR. Solo se procesan los documentos **nuevos**. Antes, cada revisión re-bajaba los
+  ~95 PDF de la causa y re-corría OCR sobre todos: pesado para PJUD y lento.
+- El nombre de cada PDF es estable y direccionado por contenido (md5 del token del documento),
+  así que un archivo ya en disco corresponde al mismo documento inmutable → se omite la descarga
+  (validando que el archivo exista y empiece con la firma `%PDF`).
+- `baseline_causas --force` ahora además **re-descarga** todo (reproceso limpio, p. ej. tras un
+  cambio en el scraper).
+
+### Impacto
+- Una revisión sin novedades pasa de ~minutos (bajar todos los PDF + OCR) a ~segundos (navegar +
+  comparar trámites). Hace cómodo revisar miles de causas de forma secuencial o en pocas tandas
+  paralelas, sin golpear a PJUD.
+
 ## [2.4.0] — 2026-06 — Recomendación dirigida por rol
 
 ### Agregado

@@ -32,7 +32,8 @@ class Command(BaseCommand):
                             help="Cuántas causas procesar EN PARALELO (default 1 = una a la vez). 2-4 recomendado.")
         parser.add_argument("--delay", type=int, default=0,
                             help="Pausa en seg entre arranques (escalona PJUD; útil con o sin concurrencia).")
-        parser.add_argument("--force", action="store_true", help="Reprocesa aunque ya esté 'ready'.")
+        parser.add_argument("--force", action="store_true",
+                            help="Reprocesa aunque ya esté 'ready' Y re-descarga los PDF (reproceso limpio).")
         parser.add_argument("--no-ingest", action="store_true", help="No indexa PDFs (solo metadatos).")
         parser.add_argument("--headful", action="store_true", help="Fuerza navegador VISIBLE (PJUD lo requiere).")
         parser.add_argument("--headless", action="store_true", help="Fuerza navegador oculto (PJUD suele bloquearlo).")
@@ -85,7 +86,8 @@ class Command(BaseCommand):
                 from apps.scraping.service import scrape_and_ingest
                 r = scrape_and_ingest(causa, download_dir=d, embedder=embedder,
                                       headless=headless_mode, ingest=embedder is not None,
-                                      notify=False)  # ← baseline: NO notifica
+                                      notify=False,  # ← baseline: NO notifica
+                                      force_refresh=o["force"])  # --force = re-descarga + reproceso limpio
                 if not r.found:
                     return False, f"{causa.rit}: {(r.error or 'sin datos en PJUD')[:300]}"
                 # Reinicia el reloj de cadencia (1ª actualización pagada un intervalo después).

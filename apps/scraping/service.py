@@ -141,13 +141,18 @@ def _persist_fechas(causa, pdf_files, download_dir, *, progress=None) -> int:
 
 
 def scrape_and_ingest(causa, *, download_dir, embedder=None, progress=None,
-                      headless=None, max_pdfs=0, ingest=True, notify=True):
+                      headless=None, max_pdfs=0, ingest=True, notify=True, force_refresh=False):
     """Scrapea la causa, persiste sus entidades y (si ingest) reindexa sus PDFs.
 
     `notify=False` (carga inicial / baseline): persiste todo SIN generar notificaciones,
     aunque haya trámites; sirve para cargar por primera vez causas que ya se venían
     siguiendo en otro sistema, sin avisar de trámites históricos. Las actualizaciones
     posteriores (notify=True, por defecto) sí detectan y avisan solo los trámites nuevos.
+
+    INCREMENTAL (eficiencia): una revisión de causa SIN cambios no re-descarga los PDFs
+    (ya están en disco), no re-ingesta (los chunks ya existen) ni re-corre OCR. Solo se
+    reprocesan los documentos NUEVOS (o no indexados aún). `force_refresh=True` fuerza
+    re-descarga + reproceso completo (reproceso/baseline tras un cambio en el scraper).
     """
     from django.conf import settings as _s
     from apps.causas.models import Historia
@@ -169,7 +174,7 @@ def scrape_and_ingest(causa, *, download_dir, embedder=None, progress=None,
     result = scraper.scrape(
         corte_pjud=causa.corte.pjud_value, tribunal_pjud=causa.tribunal.pjud_value,
         libro_pjud=causa.libro_tipo.pjud_value, rol=causa.rol, anio=causa.anio,
-        download_dir=download_dir)
+        download_dir=download_dir, force_refresh=force_refresh)
 
     if not result.found:
         # error transitorio (con .error) → 'error' reintentable; sin error → 'no_info' legítimo.
@@ -184,10 +189,21 @@ def scrape_and_ingest(causa, *, download_dir, embedder=None, progress=None,
     if nuevos and notify:
         record_changes(causa, nuevos)
 
+    # ¿Cambió algo? PDFs recién bajados, trámites nuevos, o reproceso forzado.
+    fresh = [f for f in result.pdf_files if f.get("meta", {}).get("downloaded", True)]
+    changed = bool(nuevos) or bool(fresh) or force_refresh
+
     if ingest and embedder is not None and result.pdf_files:
         from apps.rag.ingest import ingest_pdf  # import perezoso (pgvector solo si se indexa)
-        total = len(result.pdf_files)
-        for i, pdf in enumerate(result.pdf_files):
+        from apps.rag.models import RagDocument
+        indexed = set(RagDocument.objects.filter(
+            causa=causa, status=RagDocument.Status.INDEXED).values_list("source_path", flat=True))
+        # Solo reindexar lo NUEVO (recién bajado) o lo que aún no está indexado: evita
+        # re-extraer texto/OCR de PDFs sin cambios (el embedding ya estaba; ahora ni se lee).
+        pending = [f for f in result.pdf_files
+                   if f.get("meta", {}).get("downloaded", True) or f["path"] not in indexed]
+        total = len(pending)
+        for i, pdf in enumerate(pending):
             try:  # un PDF corrupto NO debe dejar la causa sin terminar (status nueva)
                 ingest_pdf(causa=causa, source_path=pdf["path"], embedder=embedder,
                            pjud_meta=pdf.get("meta", {}), is_demand=bool(pdf.get("meta", {}).get("is_demand")))
@@ -198,8 +214,9 @@ def scrape_and_ingest(causa, *, download_dir, embedder=None, progress=None,
                 progress(phase="indexing", percent=60 + int((i + 1) / total * 35),
                          message=f"Indexando documentos... ({i + 1}/{total})")
 
-    # Detección de fechas de audiencia (OCR + recorte de la "foto" del dato).
-    if getattr(_s, "DETECT_FECHAS", True) and result.pdf_files:
+    # Detección de fechas de audiencia (OCR + recorte). Solo si algo cambió: el OCR es
+    # caro y una causa sin trámites nuevos conserva sus fechas ya detectadas.
+    if getattr(_s, "DETECT_FECHAS", True) and result.pdf_files and changed:
         try:
             n = _persist_fechas(causa, result.pdf_files, download_dir)
             if n:

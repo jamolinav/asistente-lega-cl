@@ -14,6 +14,22 @@ from .base import CausaScraper, ScrapeResult
 
 logger = logging.getLogger("scraping")
 
+
+def _valid_pdf(path: str) -> bool:
+    """True si el archivo ya existe en disco, no está vacío y empieza con la firma
+    %PDF. Los PDFs se guardan solo cuando la descarga vino completa y validada
+    (`r.content[:4] == b'%PDF'`), así que un archivo en disco = documento íntegro.
+    Como el nombre es estable y direccionado por contenido (md5 del token del doc),
+    un archivo existente corresponde al MISMO documento inmutable → no re-descargar."""
+    try:
+        if os.path.getsize(path) <= 0:
+            return False
+        with open(path, "rb") as fh:
+            return fh.read(4) == b"%PDF"
+    except OSError:
+        return False
+
+
 PJUD_URL = "https://oficinajudicialvirtual.pjud.cl/indexN.php"
 
 BTN_CONSULTA_CAUSAS = "/html/body/div[9]/div/section[1]/div/div[2]/div/div[3]/div/button"
@@ -116,14 +132,15 @@ class CivilScraper(CausaScraper):
         self.retry_delay = retry_delay     # segundos entre reintentos
 
     # ── API pública con reintentos ────────────────────────────────────────────
-    def scrape(self, *, corte_pjud, tribunal_pjud, libro_pjud, rol, anio, download_dir) -> ScrapeResult:
+    def scrape(self, *, corte_pjud, tribunal_pjud, libro_pjud, rol, anio, download_dir,
+               force_refresh=False) -> ScrapeResult:
         os.makedirs(download_dir, exist_ok=True)
         last_error = ""
         for attempt in range(1, self.retries + 1):
             try:
                 return self._scrape_attempt(
                     corte_pjud=corte_pjud, tribunal_pjud=tribunal_pjud, libro_pjud=libro_pjud,
-                    rol=rol, anio=anio, download_dir=download_dir)
+                    rol=rol, anio=anio, download_dir=download_dir, force_refresh=force_refresh)
             except ScrapeConfigError as exc:  # datos de la causa ≠ PJUD → no reintentar
                 logger.warning("[civil] %s", exc)
                 return ScrapeResult(found=False, error=str(exc))
@@ -135,7 +152,8 @@ class CivilScraper(CausaScraper):
                     time.sleep(self.retry_delay)
         return ScrapeResult(found=False, error=f"Tras {self.retries} intento(s): {last_error}")
 
-    def _scrape_attempt(self, *, corte_pjud, tribunal_pjud, libro_pjud, rol, anio, download_dir) -> ScrapeResult:
+    def _scrape_attempt(self, *, corte_pjud, tribunal_pjud, libro_pjud, rol, anio, download_dir,
+                        force_refresh=False) -> ScrapeResult:
         from playwright.sync_api import sync_playwright
 
         result = ScrapeResult()
@@ -160,7 +178,10 @@ class CivilScraper(CausaScraper):
                 result.anexos = self._anexos(page)        # modal aparte (se cierra solo)
                 result.receptor = self._receptor(page)    # modal aparte (best-effort)
 
-                demand_path = self._descargar_demanda_click(page, download_dir)
+                # Demanda: si ya está en disco (y no forzamos), evita la navegación/descarga extra.
+                existing_demand = os.path.join(download_dir, "demanda.pdf")
+                demand_cached = (not force_refresh) and _valid_pdf(existing_demand)
+                demand_path = existing_demand if demand_cached else self._descargar_demanda_click(page, download_dir)
 
                 # Historia de CADA cuaderno (no solo el Principal).
                 self._ir_tab_historia(page)
@@ -184,12 +205,14 @@ class CivilScraper(CausaScraper):
                         (it for it in descargables if "ingreso demanda" in (it["tramite"].get("desc_tramite") or "").lower()),
                         None) or (descargables[-1] if descargables else None)
                 # PDFs de trámites (todos los cuadernos) + anexos
-                result.pdf_files = self._descargar_pdfs(cookies, descargables, download_dir, demand_item=demand_item)
-                result.pdf_files += self._descargar_anexos_pdfs(cookies, result.anexos, download_dir)
+                result.pdf_files = self._descargar_pdfs(cookies, descargables, download_dir,
+                                                        demand_item=demand_item, force=force_refresh)
+                result.pdf_files += self._descargar_anexos_pdfs(cookies, result.anexos, download_dir,
+                                                                 force=force_refresh)
                 if demand_path:
                     result.pdf_files.insert(0, {"path": demand_path, "meta": {
                         "is_demand": True, "tramite": "Demanda", "desc_tramite": "Ingreso demanda",
-                        "cuaderno": "1 - Principal"}})
+                        "cuaderno": "1 - Principal", "downloaded": not demand_cached}})
                     result.demand_pdf = demand_path
                 else:
                     result.demand_pdf = next((f["path"] for f in result.pdf_files if f["meta"].get("is_demand")), "")
@@ -601,61 +624,96 @@ class CivilScraper(CausaScraper):
             logger.warning("[civil] demanda click falló (%s); uso el trámite de ingreso", exc)
             return None
 
-    def _descargar_pdfs(self, cookies, descargables, download_dir, demand_item=None) -> list:
+    def _descargar_pdfs(self, cookies, descargables, download_dir, demand_item=None, force=False) -> list:
+        """Descarga los PDFs de los trámites. INCREMENTAL: si el PDF ya está en disco
+        (nombre estable, direccionado por contenido) y es válido, NO lo re-descarga
+        (`meta["downloaded"]=False`) — así una revisión de causa sin cambios no vuelve a
+        bajar ~95 PDFs ni golpea PJUD. `force=True` re-descarga todo (reproceso/baseline)."""
         import hashlib
 
         import httpx
+
+        def _meta(it, is_dem, downloaded):
+            m = dict(it["tramite"]); m["is_demand"] = is_dem
+            m["doc_n"] = it.get("n", 0)  # 0 = principal del trámite; 1+ = certificado/anexo
+            m["downloaded"] = downloaded
+            return m
 
         files = []
         others = [it for it in descargables if it is not demand_item]
         if self.max_pdfs:
             others = others[: self.max_pdfs]
         plan = ([(demand_item, True)] if demand_item else []) + [(it, False) for it in others]
+        # Resuelve nombres primero y separa lo que ya está en disco de lo que hay que bajar.
+        targets = []
+        for it, is_dem in plan:
+            # nombre namespaced por CUADERNO (los folios se repiten entre cuadernos)
+            cad = "".join(ch for ch in (it.get("cuaderno") or "") if ch.isalnum())[:24] or "ppal"
+            stem = "".join(c for c in (it.get("folio") or "") if c.isalnum()) or "sf"  # sf = sin folio
+            # id ESTABLE del documento (un trámite puede traer varios PDF y los folios se
+            # repiten o vienen vacíos): evita colisiones de nombre y sobrescribe al re-scrapear.
+            docid = hashlib.md5((it.get("dtaDoc") or "").encode()).hexdigest()[:8]
+            fname = "demanda.pdf" if is_dem else f"{cad}_folio_{stem}_{docid}.pdf"
+            path = os.path.join(download_dir, fname)
+            if not force and _valid_pdf(path):  # ya en disco → no golpear PJUD
+                files.append({"path": path, "meta": _meta(it, is_dem, downloaded=False)})
+            else:
+                targets.append((it, is_dem, path))
+
+        n_cached = len(files)
+        if not targets:  # nada nuevo que bajar → ni abrimos conexión
+            logger.info("[civil] PDFs sin cambios: %d en disco, 0 descargas.", n_cached)
+            return files
+
+        ok = 0
         with httpx.Client(cookies=cookies, headers=HEADERS, timeout=60, follow_redirects=True) as client:
-            for it, is_dem in plan:
-                # nombre namespaced por CUADERNO (los folios se repiten entre cuadernos)
-                cad = "".join(ch for ch in (it.get("cuaderno") or "") if ch.isalnum())[:24] or "ppal"
-                stem = "".join(c for c in (it.get("folio") or "") if c.isalnum()) or "sf"  # sf = sin folio
-                # id ESTABLE del documento (un trámite puede traer varios PDF y los folios se
-                # repiten o vienen vacíos): evita colisiones de nombre y sobrescribe al re-scrapear.
-                docid = hashlib.md5((it.get("dtaDoc") or "").encode()).hexdigest()[:8]
-                fname = "demanda.pdf" if is_dem else f"{cad}_folio_{stem}_{docid}.pdf"
-                path = os.path.join(download_dir, fname)
+            for it, is_dem, path in targets:
                 try:
                     r = client.post(it["doc_url"], data={"dtaDoc": it["dtaDoc"]})
                     if r.status_code == 200 and r.content[:4] == b"%PDF":
                         with open(path, "wb") as fh:
                             fh.write(r.content)
-                        meta = dict(it["tramite"]); meta["is_demand"] = is_dem
-                        meta["doc_n"] = it.get("n", 0)  # 0 = principal del trámite; 1+ = certificado/anexo
-                        files.append({"path": path, "meta": meta})
+                        files.append({"path": path, "meta": _meta(it, is_dem, downloaded=True)})
+                        ok += 1
                     else:
                         logger.warning("[civil] PDF folio=%s status=%s ct=%s url=%s",
                                        it["folio"], r.status_code, r.headers.get("content-type", ""), it["doc_url"])
                 except Exception as exc:
                     logger.warning("[civil] error folio=%s: %s | url=%s", it["folio"], exc, it["doc_url"])
+        logger.info("[civil] PDFs: %d descargado(s), %d ya en disco.", ok, n_cached)
         return files
 
-    def _descargar_anexos_pdfs(self, cookies, anexos, download_dir) -> list:
-        """Descarga los PDFs de los anexos que traen form de descarga (doc_url + dtaDoc)."""
+    def _descargar_anexos_pdfs(self, cookies, anexos, download_dir, force=False) -> list:
+        """Descarga los PDFs de los anexos (doc_url + dtaDoc). Incremental: salta los que
+        ya están en disco (salvo force), marcando meta["downloaded"]."""
         import httpx
+
+        def _ameta(a, i, downloaded):
+            return {"is_demand": False, "cuaderno": "Anexos", "tramite": "Anexo",
+                    "desc_tramite": a.get("referencia", ""), "fec_tramite": a.get("fecha", ""),
+                    "folio": f"anexo-{i}", "downloaded": downloaded}
 
         files = []
         items = [a for a in (anexos or []) if a.get("doc_url") and a.get("dtaDoc")]
         if self.max_pdfs:
             items = items[: self.max_pdfs]
+        pending = []
+        for i, a in enumerate(items, 1):
+            path = os.path.join(download_dir, f"anexo_{i}.pdf")
+            if not force and _valid_pdf(path):
+                files.append({"path": path, "meta": _ameta(a, i, downloaded=False)})
+            else:
+                pending.append((i, a, path))
+        if not pending:
+            return files
         with httpx.Client(cookies=cookies, headers=HEADERS, timeout=60, follow_redirects=True) as client:
-            for i, a in enumerate(items, 1):
-                path = os.path.join(download_dir, f"anexo_{i}.pdf")
+            for i, a, path in pending:
                 try:
                     r = client.post(a["doc_url"], data={"dtaDoc": a["dtaDoc"]})
                     if r.status_code == 200 and r.content[:4] == b"%PDF":
                         with open(path, "wb") as fh:
                             fh.write(r.content)
-                        files.append({"path": path, "meta": {
-                            "is_demand": False, "cuaderno": "Anexos", "tramite": "Anexo",
-                            "desc_tramite": a.get("referencia", ""), "fec_tramite": a.get("fecha", ""),
-                            "folio": f"anexo-{i}"}})
+                        files.append({"path": path, "meta": _ameta(a, i, downloaded=True)})
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("[civil] error anexo %d: %s", i, exc)
         return files
