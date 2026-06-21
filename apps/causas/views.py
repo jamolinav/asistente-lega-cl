@@ -3,6 +3,7 @@ import os
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -342,8 +343,8 @@ def import_confirm(request):
 def procesar_causa(request, pk):
     causa = get_object_or_404(Causa, pk=pk, usuarios=request.user)
     from django.utils import timezone
-    from apps.llm.embeddings import LocalEmbeddingProvider
-    from apps.scraping.service import scrape_and_ingest
+
+    is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
 
     # Guard de frescura: no re-scrapear si otro seguidor ya la actualizó hace poco
     # (deduplicación del procesamiento físico). Se puede forzar con ?force=1.
@@ -352,17 +353,26 @@ def procesar_causa(request, pk):
     if (not force and causa.status == Causa.Status.READY and causa.last_updated_at
             and (timezone.now() - causa.last_updated_at).total_seconds() < min_refresh):
         from django.utils.timesince import timesince
-        messages.info(request, f"La causa {causa.rit} ya está actualizada (procesada hace "
-                               f"{timesince(causa.last_updated_at)}). No se volvió a consultar "
-                               "PJUD para no duplicar el procesamiento.")
+        msg = (f"La causa {causa.rit} ya está actualizada (procesada hace "
+               f"{timesince(causa.last_updated_at)}). No se volvió a consultar PJUD.")
+        if is_ajax:
+            return JsonResponse({"skipped": True, "message": msg})
+        messages.info(request, msg)
         return redirect("causas_list")
 
-    was_onboarding = causa.last_scraped_at is None  # primera vez que se procesa
-    service = "causa_onboarding" if was_onboarding else "causa_update"
+    # 'Onboarding' (alta inicial) SOLO si la causa aún no tiene datos. Las causas ya cargadas
+    # (incluidas las migradas, sin last_scraped_at en v2) se tratan como ACTUALIZACIÓN: solo se
+    # validan trámites nuevos (incremental), no se reprocesan como nuevas.
+    from apps.causas.models import Historia
+    has_data = Historia.objects.filter(cuaderno__causa=causa).exists()
+    service = "causa_update" if has_data else "causa_onboarding"
 
     # En la nube (App Service) no hay navegador ni salida a PJUD → se encola para el worker on-premise.
     if getattr(settings, "SCRAPE_ASYNC", False):
-        return _procesar_async(request, causa, service=service, force=bool(force))
+        return _procesar_async(request, causa, service=service, force=bool(force), is_ajax=is_ajax)
+
+    from apps.llm.embeddings import LocalEmbeddingProvider
+    from apps.scraping.service import scrape_and_ingest
 
     from .billing import bill_manual_update
     download_dir = os.path.join(str(settings.PDF_STORAGE_ROOT), str(causa.id))
@@ -370,41 +380,81 @@ def procesar_causa(request, pk):
         result = scrape_and_ingest(causa, download_dir=download_dir,
                                    embedder=LocalEmbeddingProvider())  # headless según setting (visible)
         if result.found:
-            # 1ª vez = alta/indexado inicial (causa_onboarding); luego = actualización.
             bill_manual_update(request.user, causa, service=service)
-            messages.success(request, f"Causa {causa.rit} procesada: {len(result.historia)} trámites, "
-                                      f"{len(result.pdf_files)} PDFs indexados.")
+            msg = (f"Causa {causa.rit} procesada: {len(result.historia)} trámites, "
+                   f"{len(result.pdf_files)} PDFs indexados.")
+            if is_ajax:
+                return JsonResponse({"done": True, "message": msg})
+            messages.success(request, msg)
         else:
-            messages.warning(request, result.error or "No se encontró la causa en PJUD (revisa corte/tribunal/tipo/rol/año).")
+            msg = result.error or "No se encontró la causa en PJUD (revisa corte/tribunal/tipo/rol/año)."
+            if is_ajax:
+                return JsonResponse({"done": True, "warning": msg})
+            messages.warning(request, msg)
     except Exception as exc:  # noqa: BLE001
-        messages.error(request, f"Error procesando: {exc}")
+        msg = f"Error procesando: {exc}"
+        if is_ajax:
+            return JsonResponse({"error": msg})
+        messages.error(request, msg)
     return redirect("causas_list")
 
 
-def _procesar_async(request, causa, *, service, force):
+def _procesar_async(request, causa, *, service, force, is_ajax=False):
     """Encola el procesamiento de la causa para el worker on-premise (job `scrape_causa`).
 
     Gatea por heartbeat (no encola si el worker está caído) y evita duplicados (un job en
-    vuelo por causa). El worker scrapea, cobra el manual y dispara avisos urgentes.
+    vuelo por causa). El worker scrapea, cobra el manual y dispara avisos urgentes. En AJAX
+    devuelve JSON {job_id} para que el front haga polling del progreso (y lo reanude tras F5).
     """
     from apps.jobs.models import Job, WorkerHeartbeat
-    from apps.jobs.services import enqueue
+    from apps.jobs.services import enqueue, update_progress
 
     if not WorkerHeartbeat.is_alive(getattr(settings, "WORKER_HEARTBEAT_MAX_AGE", 120)):
-        messages.error(request, "El servicio de procesamiento on-premise no está disponible en este "
-                                "momento. Inténtalo nuevamente en unos minutos.")
+        msg = ("El servicio de procesamiento on-premise no está disponible en este momento. "
+               "Inténtalo nuevamente en unos minutos.")
+        if is_ajax:
+            return JsonResponse({"error": msg, "down": True})
+        messages.error(request, msg)
         return redirect("causas_list")
-    if Job.objects.filter(type="scrape_causa", payload__causa_id=causa.id,
-                          status__in=[Job.Status.PENDING, Job.Status.RUNNING]).exists():
+
+    existing = (Job.objects.filter(type="scrape_causa", payload__causa_id=causa.id,
+                                   status__in=[Job.Status.PENDING, Job.Status.RUNNING]).order_by("-id").first())
+    if existing:  # ya hay uno en vuelo → no duplicar; el front engancha el polling al job existente
+        if is_ajax:
+            return JsonResponse({"job_id": existing.id, "status": existing.status})
         messages.info(request, f"La causa {causa.rit} ya se está procesando. Espera el resultado.")
         return redirect("causas_list")
-    enqueue("scrape_causa",
-            {"causa_id": causa.id, "user_id": request.user.id, "bill_service": service, "force": force},
-            organization=causa.organization)
+
+    job = enqueue("scrape_causa",
+                  {"causa_id": causa.id, "user_id": request.user.id, "bill_service": service, "force": force},
+                  organization=causa.organization)
+    update_progress(job.id, phase="queued", percent=5, message="En cola…")
     Causa.objects.filter(id=causa.id).update(status=Causa.Status.PROCESSING)
+    if is_ajax:
+        return JsonResponse({"job_id": job.id, "status": "queued"})
     messages.info(request, f"Procesando la causa {causa.rit} en segundo plano (on-premise). "
                            "En unos minutos verás el resultado; actualiza la página.")
     return redirect("causas_list")
+
+
+@login_required
+def causa_state(request, pk):
+    """Estado del procesamiento en vuelo de una causa (para polling / reanudación tras F5)."""
+    causa = get_object_or_404(Causa, pk=pk, usuarios=request.user)
+    from apps.jobs.models import Job
+    job = (Job.objects.filter(type="scrape_causa", payload__causa_id=causa.id)
+           .order_by("-id").first())
+    if job is None:
+        return JsonResponse({"status": "idle", "causa_status": causa.status})
+    data = {"job_id": job.id, "status": job.status, "phase": job.phase,
+            "percent": job.percent, "message": job.message, "causa_status": causa.status}
+    if job.status == Job.Status.DONE:
+        r = job.result or {}
+        data["found"] = r.get("found")
+        data["nuevos"] = r.get("nuevos", 0)
+    elif job.status == Job.Status.ERROR:
+        data["error"] = job.error or "Ocurrió un error procesando la causa."
+    return JsonResponse(data)
 
 
 @login_required

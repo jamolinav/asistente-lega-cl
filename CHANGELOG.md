@@ -3,6 +3,24 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.12.0] — 2026-06 — "Procesar PJUD": estado vivo, reanudable y una a la vez
+
+### Corregido
+- **Reprocesaba como nueva causas ya cargadas.** El "onboarding" se detectaba por `last_scraped_at`
+  (nulo en las causas migradas) → cobraba/trataba como alta inicial. Ahora se detecta por **datos
+  existentes** (`Historia`): si la causa ya tiene trámites es **actualización** (incremental, solo
+  valida trámites nuevos), no alta.
+
+### Agregado
+- **Estado en vivo del procesamiento.** "Procesar PJUD" ahora es asíncrono con feedback: el botón
+  muestra el avance ("En cola…", "Leyendo la causa en PJUD…", "Revisando documentos…") leyendo el
+  progreso que reporta el worker (`scrape_causa` → `update_progress`).
+- **Reanudable tras F5/re-login.** La causa queda en estado `processing` y el front reengancha el
+  polling al recargar (endpoint `causa_state`); no se pierde el estado.
+- **Una sola solicitud a la vez.** El backend evita jobs duplicados por causa (si ya hay uno en
+  vuelo, devuelve ese) y el front bloquea el resto de botones mientras hay uno procesando.
+- Al terminar, la lista se actualiza sola (estado, "actualizada", trámites nuevos).
+
 ## [2.11.1] — 2026-06 — Robustez: scrape async no deja la causa "colgada"
 
 ### Corregido

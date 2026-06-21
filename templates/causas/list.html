@@ -98,8 +98,8 @@
           <td class="px-4 py-2">
             <div class="flex flex-wrap gap-2">
               <a href="{% url 'chat_new' %}?causa_id={{ c.id }}" class="btn btn-xs btn-soft">Consultar</a>
-              <form method="post" action="{% url 'causas_procesar' c.id %}" data-busy="Procesando…">
-                {% csrf_token %}<button class="btn btn-xs btn-neutral">Procesar PJUD</button>
+              <form method="post" action="{% url 'causas_procesar' c.id %}" class="proc-form" data-causa="{{ c.id }}"{% if c.status == 'processing' %} data-processing="1"{% endif %}>
+                {% csrf_token %}<button class="btn btn-xs btn-neutral proc-btn"{% if c.status == 'processing' %} disabled{% endif %}>{% if c.status == 'processing' %}⏳ Procesando…{% else %}Procesar PJUD{% endif %}</button>
               </form>
               <form method="post" action="{% url 'causas_unfollow' c.id %}"
                     onsubmit="return confirm('¿Dejar de seguir {{ c.rit }}? Se quitará de tu agenda y se detendrán sus cobros; tus conversaciones se conservan. La causa no se elimina.')">
@@ -158,8 +158,8 @@
 
       <div class="mt-3 flex flex-wrap gap-2">
         <a href="{% url 'chat_new' %}?causa_id={{ c.id }}" class="btn btn-sm btn-soft">Consultar</a>
-        <form method="post" action="{% url 'causas_procesar' c.id %}" data-busy="Procesando…">
-          {% csrf_token %}<button class="btn btn-sm btn-neutral">Procesar PJUD</button>
+        <form method="post" action="{% url 'causas_procesar' c.id %}" class="proc-form" data-causa="{{ c.id }}"{% if c.status == 'processing' %} data-processing="1"{% endif %}>
+          {% csrf_token %}<button class="btn btn-sm btn-neutral proc-btn"{% if c.status == 'processing' %} disabled{% endif %}>{% if c.status == 'processing' %}⏳ Procesando…{% else %}Procesar PJUD{% endif %}</button>
         </form>
         <form method="post" action="{% url 'causas_unfollow' c.id %}"
               onsubmit="return confirm('¿Dejar de seguir {{ c.rit }}? Se quitará de tu agenda; tus conversaciones se conservan. La causa no se elimina.')">
@@ -195,5 +195,65 @@
     var el = document.getElementById('selCount'); if (el) el.textContent = Object.keys(seen).length;
   }
   document.addEventListener('change', function(e){ if (e.target.classList && e.target.classList.contains('rowchk')) updateSelCount(); });
+</script>
+
+<script>
+// ── "Procesar PJUD" asíncrono: estado vivo, reanudable tras F5, una sola solicitud a la vez ──
+(function(){
+  const csrf = (document.querySelector('[name=csrfmiddlewaretoken]')||{}).value || '';
+  const active = new Set();      // ids de causas en proceso
+  const msgs = {};               // id -> mensaje a mostrar
+  const forms = () => Array.from(document.querySelectorAll('.proc-form'));
+  const formsFor = (id) => forms().filter(f => f.dataset.causa === String(id));
+
+  function render(){
+    const busy = active.size > 0;
+    forms().forEach(f => {
+      const id = String(f.dataset.causa);
+      const b = f.querySelector('.proc-btn'); if(!b) return;
+      if(active.has(id)){ b.disabled = true; b.textContent = '⏳ ' + (msgs[id] || 'Procesando…'); }
+      else { b.disabled = busy; b.textContent = 'Procesar PJUD'; }   // uno a la vez: bloquea el resto
+    });
+  }
+  function start(id, msg){ active.add(String(id)); msgs[id] = msg; render(); }
+  function update(id, msg){ msgs[id] = msg; render(); }
+  function finish(id){ active.delete(String(id)); delete msgs[id]; render(); }
+
+  async function poll(id){
+    while(active.has(String(id))){
+      await new Promise(r => setTimeout(r, 2500));
+      let d;
+      try { d = await (await fetch('/causas/'+id+'/estado/', {headers:{'X-Requested-With':'XMLHttpRequest'}})).json(); }
+      catch(e){ continue; }   // corte de red: reintenta (sobrevive)
+      const inflight = d.status==='pending' || d.status==='running' || d.status==='queued';
+      if(inflight){ update(id, d.message || 'Procesando…'); continue; }
+      if(d.status==='error'){ finish(id); alert('No se pudo procesar la causa: ' + (d.error||'error')); return; }
+      location.reload(); return;   // done/idle → refresca para ver estado, trámites y "actualizada"
+    }
+  }
+
+  forms().forEach(function(f){
+    f.addEventListener('submit', async function(e){
+      e.preventDefault();
+      if(active.size > 0) return;          // una sola solicitud a la vez
+      const id = f.dataset.causa;
+      start(id, 'Enviando…');
+      let d;
+      try {
+        const r = await fetch(f.action, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':csrf}});
+        d = await r.json();
+      } catch(err){ finish(id); alert('Error de conexión.'); return; }
+      if(d.job_id){ poll(id); }
+      else if(d.done){ location.reload(); }
+      else if(d.skipped){ finish(id); alert(d.message || 'La causa ya está actualizada.'); }
+      else { finish(id); alert(d.error || d.warning || 'No se pudo iniciar el procesamiento.'); }
+    });
+  });
+
+  // Reanudación tras F5/re-login: las causas que quedaron en 'processing' siguen mostrando estado.
+  document.querySelectorAll('.proc-form[data-processing="1"]').forEach(function(f){
+    const id = f.dataset.causa; if(active.has(String(id))) return; start(id, 'Procesando…'); poll(id);
+  });
+})();
 </script>
 {% endblock %}
