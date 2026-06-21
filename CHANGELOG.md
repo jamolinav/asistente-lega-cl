@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.6.4] — 2026-06 — Fix: contexto limpio por causa (la 2ª búsqueda dejaba de cargar)
+
+### Corregido
+- En modo sesión, a partir de la 2ª causa el primer clic en el portal se iba a timeout (30s) y
+  solo andaba tras reciclar (la "espera larga"). Causa: se **reusaba el contexto** (cookies/
+  almacenamiento) entre causas y el portal de PJUD quedaba en un estado donde la 2ª búsqueda no
+  cargaba el formulario. Ahora cada causa usa un **contexto nuevo** (sesión fresca, como el flujo
+  antiguo), reusando solo el **proceso de Chrome** (lo caro). Sigue evitándose el arranque en frío.
+
 ## [2.6.3] — 2026-06 — Fix: Playwright en hilo aparte (la sesión sobrevive a la 2ª causa)
 
 ### Corregido

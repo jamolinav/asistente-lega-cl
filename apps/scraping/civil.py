@@ -746,8 +746,9 @@ class CivilSession:
     Django, el loop asyncio (sync) de Playwright queda en mal estado cuando entre causa y causa
     corre el ORM, y la 2ª causa (e incluso un navegador recién relanzado) se cuelga al clickear.
     Aislando Playwright en su hilo, el hilo principal hace el ORM tranquilo y la sesión sobrevive
-    causa tras causa. Cada causa usa una página nueva (DOM limpio). El runner recicla cada N y
-    ante error; ver apps.causas.cadence.run_due_updates.
+    causa tras causa. Cada causa usa un CONTEXTO nuevo (cookies y DOM limpios): reusar el contexto
+    confunde al portal de PJUD en la 2ª búsqueda. Lo que se reusa —y ahorra— es el proceso de
+    Chrome. El runner recicla el navegador cada N y ante error; ver run_due_updates.
     """
     codigo = "civil"
 
@@ -771,14 +772,12 @@ class CivilSession:
     def _run(self):
         """Vive enteramente en el hilo dedicado: aquí —y SOLO aquí— corre Playwright."""
         from playwright.sync_api import sync_playwright
-        p = browser = context = None
+        p = browser = None
         try:
             p = sync_playwright().start()
             browser, real = _launch_browser(p, self.s.headless)
-            context = _new_context(browser, ua=None if real else BROWSER_UA)
         except Exception as exc:  # noqa: BLE001  no se pudo abrir el navegador
-            for fn in (lambda: context and context.close(), lambda: browser and browser.close(),
-                       lambda: p and p.stop()):
+            for fn in (lambda: browser and browser.close(), lambda: p and p.stop()):
                 try: fn()
                 except Exception: pass  # noqa: E722
             self._resp.put(("fatal", exc))
@@ -788,9 +787,14 @@ class CivilSession:
             req = self._req.get()
             if req is None:  # señal de cierre
                 break
-            page = None
+            context = page = None
             try:
-                page = context.new_page()  # página LIMPIA por causa (sin restos de la anterior)
+                # CONTEXTO LIMPIO por causa (cookies/almacenamiento frescos). Reusar el contexto
+                # entre causas confunde al portal de PJUD (la 2ª búsqueda no carga el formulario).
+                # Lo caro es lanzar Chrome —se reusa el PROCESO del navegador—; crear un contexto
+                # cuesta milisegundos. Así cada causa se ve como sesión nueva (como el flujo viejo).
+                context = _new_context(browser, ua=None if real else BROWSER_UA)
+                page = context.new_page()
                 page.set_default_timeout(self.s.timeout_ms)
                 res = self.s._run_steps(page, context, **req)
                 self._resp.put(("ok", res))
@@ -800,11 +804,10 @@ class CivilSession:
             except Exception as exc:  # noqa: BLE001  PJUD/navegador inestable → el runner recicla
                 self._resp.put(("err", exc))
             finally:
-                if page is not None:
-                    try: page.close()
+                for fn in (lambda: page and page.close(), lambda: context and context.close()):
+                    try: fn()
                     except Exception: pass  # noqa: E722
-        for fn in (lambda: context and context.close(), lambda: browser and browser.close(),
-                   lambda: p and p.stop()):
+        for fn in (lambda: browser and browser.close(), lambda: p and p.stop()):
             try: fn()
             except Exception: pass  # noqa: E722
 
