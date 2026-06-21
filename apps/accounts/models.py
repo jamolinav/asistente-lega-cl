@@ -43,6 +43,9 @@ class User(AbstractUser):
     email = models.EmailField("correo electrónico", unique=True)
     full_name = models.CharField("nombre completo", max_length=255, blank=True)
     phone = models.CharField("teléfono", max_length=30, blank=True)
+    # Opcional. Si se ingresa, permite identificar automáticamente si el usuario es parte
+    # (demandante/demandado) en sus causas y personalizar las recomendaciones de la IA.
+    rut = models.CharField("RUT", max_length=15, blank=True, help_text="Opcional, para identificarte como litigante.")
     email_verified = models.BooleanField("email verificado", default=False)
 
     USERNAME_FIELD = "email"

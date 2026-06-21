@@ -116,7 +116,8 @@ def account_profile(request):
             else:
                 user.full_name = (request.POST.get("full_name") or "").strip()
                 user.phone = (request.POST.get("phone") or "").strip()
-                fields = ["full_name", "phone"]
+                user.rut = (request.POST.get("rut") or "").strip()
+                fields = ["full_name", "phone", "rut"]
                 if email and email != user.email:
                     user.email = email
                     fields.append("email")

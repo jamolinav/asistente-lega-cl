@@ -70,6 +70,7 @@
           <td class="px-4 py-2">
             <div class="font-medium text-slate-900 dark:text-slate-100">{{ c.caratulado|default:c.rit }}</div>
             {% if c.caratulado %}<div class="text-xs text-slate-400">{{ c.rit }}</div>{% endif %}
+            {% if c.user_rol %}<span class="mt-1 inline-block rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300" title="Te identificamos como parte en esta causa">Eres: {{ c.user_rol }}</span>{% endif %}
           </td>
           <td class="px-4 py-2 text-slate-600 dark:text-slate-300">{{ c.tribunal.nombre }}</td>
           <td class="px-4 py-2">
@@ -130,6 +131,7 @@
           <div class="min-w-0">
             <div class="truncate font-medium text-slate-900 dark:text-slate-100">{{ c.caratulado|default:c.rit }}</div>
             <div class="mt-0.5 text-xs text-slate-400">{{ c.rit }} · {{ c.tribunal.nombre }}</div>
+            {% if c.user_rol %}<span class="mt-1 inline-block rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">Eres: {{ c.user_rol }}</span>{% endif %}
             <div class="mt-0.5 text-[11px] text-slate-400">{% if c.last_updated_at %}Actualizada {{ c.last_updated_at|naturaltime }}{% else %}Sin procesar aún{% endif %}</div>
           </div>
         </div>

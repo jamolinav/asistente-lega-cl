@@ -23,7 +23,7 @@ def mis_causas(request):
     from apps.notifications.models import CausaUserSettings
     from apps.billing.services import quote
 
-    base = Causa.objects.filter(usuarios=request.user).select_related("tribunal")
+    base = Causa.objects.filter(usuarios=request.user).select_related("tribunal").prefetch_related("litigantes")
     total_causas = base.count()
 
     # Filtros (GET): texto (carátula/RIT), estado, tribunal.
@@ -41,10 +41,17 @@ def mis_causas(request):
 
     settings_map = {s.causa_id: s for s in
                     CausaUserSettings.objects.filter(user=request.user, causa__in=causas)}
+    # Rol del usuario en cada causa (si dio RUT o nombre), para mostrarlo y personalizar la IA.
+    detectar_rol = bool(getattr(request.user, "rut", "") or request.user.full_name)
+    identificar_rol = None
+    if detectar_rol:
+        from apps.causas.litigantes import identificar_rol
     for c in causas:
         s = settings_map.get(c.id)
         c.user_freq = s.update_frequency if s else CausaUserSettings.Frequency.WEEKLY
         c.ai_on = bool(s and s.ai_analysis_enabled)
+        info = identificar_rol(request.user, c) if detectar_rol else None
+        c.user_rol = info["rol"] if info else ""
 
     # Resumen por estado y opciones de los desplegables: sobre TODAS las seguidas.
     cnt = Counter(base.values_list("status", flat=True))

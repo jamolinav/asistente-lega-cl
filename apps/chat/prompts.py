@@ -26,4 +26,20 @@ def build_system_prompt(conversation) -> str:
             f"\n[CONTEXTO DE LA CAUSA: causa_id={causa.pk}, RIT={causa.rit}, "
             f"tribunal={causa.tribunal.nombre}, status={causa.status}]"
         )
+        # Si identificamos la posición procesal del usuario, la IA adapta sus recomendaciones.
+        user = getattr(conversation, "user", None)
+        if user is not None:
+            try:
+                from apps.causas.litigantes import identificar_rol
+                info = identificar_rol(user, causa)
+                if info:
+                    prompt += (
+                        f"\n[POSICIÓN DEL USUARIO: en esta causa el usuario figura como "
+                        f"**{info['rol']}** ({info['nombre']}). Adapta tus respuestas a esa posición "
+                        "procesal: qué le conviene o le perjudica, qué plazos lo afectan y qué "
+                        "acciones podría evaluar cuando un trámite lo amerite. Sigue siendo un apoyo, "
+                        "no asesoría legal; sugiere verificar y, si es relevante, consultar a su abogado.]"
+                    )
+            except Exception:
+                pass
     return prompt

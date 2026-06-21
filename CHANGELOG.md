@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.2.0] — 2026-06 — Identificación automática del litigante
+
+### Agregado
+- El usuario puede ingresar su **RUT** (opcional) en su perfil; con eso el sistema identifica
+  automáticamente si es **parte** (demandante/demandado) en cada causa, cruzándolo con los
+  litigantes. Si no da RUT, usa su **nombre completo** como respaldo.
+- La **IA del chat** adapta sus respuestas y recomendaciones a la posición procesal del usuario.
+- Badge "Eres: …" en Mis causas cuando se reconoce al usuario como parte.
+
 ## [2.1.0] — 2026-06 — Correo de novedades enriquecido
 
 ### Mejorado
