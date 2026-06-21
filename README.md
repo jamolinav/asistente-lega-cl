@@ -72,7 +72,10 @@ python manage.py runserver
 
 Todos los comandos de administración (procesar causas, detectar fechas, agenda, notificaciones,
 auditoría v1↔v2, mantención, etc.) con sus parámetros y ejemplos están en
-**[`docs/COMANDOS.md`](docs/COMANDOS.md)**. El despliegue y el cron están en `DEPLOYMENT.md`.
+**[`docs/COMANDOS.md`](docs/COMANDOS.md)**.
+
+- Arquitectura desplegada: **[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)**.
+- **Worker y cron** (cómo levantar el worker on-prem y programar las tareas, y qué hace cada una): **[`docs/WORKER-Y-CRON.md`](docs/WORKER-Y-CRON.md)**.
 
 ## Estado
 

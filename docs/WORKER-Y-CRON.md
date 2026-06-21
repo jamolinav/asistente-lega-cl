@@ -1,0 +1,111 @@
+# Worker y tareas programadas (cron) — operación on-premise
+
+Estas piezas corren **on-premise** (donde hay Chrome real + salida a PJUD + acceso al Postgres del
+VPS). Hoy: tu Mac. En un servidor sin pantalla: Linux + Xvfb.
+
+> **No confundir** con los *workers de gunicorn* (`--workers 2` en `startup.sh`): esos son procesos
+> **web** del App Service. Acá hablamos del **worker de jobs** (un proceso de fondo) y de los
+> **comandos programados** por cron.
+
+Requisitos on-prem (ver `requirements/worker.txt`): Python 3.12, **Google Chrome** instalado
+(`SCRAPER_BROWSER_CHANNEL=chrome`), **Playwright** (`python -m playwright install chromium` de
+respaldo), **Tesseract OCR** con español, claves LLM, y en el `.env`
+`POSTGRES_HOST=51.79.73.93` (la BD del VPS) + `POSTGRES_SSLMODE=require` + `WORKER_API_TOKEN`
+(idéntico al del App Service).
+
+---
+
+## 1. El worker (`run_worker`) — responde el chat y procesa jobs
+
+**Qué hace:** proceso de fondo que le **pregunta a la web por trabajos pendientes** (long-poll a
+`/api/jobs/next`), los ejecuta on-premise y devuelve el resultado. Cubre:
+
+- **Chat asíncrono:** cuando alguien pregunta en la web (`CHAT_ASYNC=true`), el job lo toma el
+  worker, hace RAG (retrieval del pgvector del VPS + **embeddings bge-m3 locales**) y llama al LLM.
+  **Sin worker conectado → la web muestra "El servicio de análisis no está disponible (on-premise
+  sin conexión)".** Por eso el chat se activa recién al levantar el worker.
+- **Procesar causas en frío** (cuando se gatilla desde la web).
+
+Cada poll emite un **heartbeat**; si deja de latir, la web bloquea preguntas con un aviso claro.
+
+**Correrlo (en la carpeta del proyecto, con el venv):**
+```bash
+python manage.py run_worker --api https://ai-assist-attorney.azurewebsites.net
+```
+En tu Mac córrelo en tu **sesión iniciada** (el Chrome aparece). En un servidor Linux sin pantalla:
+```bash
+xvfb-run -a python manage.py run_worker --api https://ai-assist-attorney.azurewebsites.net
+```
+
+**Dejarlo siempre encendido:**
+
+- **Mac (launchd, corre en tu sesión gráfica):** crea `~/Library/LaunchAgents/cl.asistente.worker.plist`:
+  ```xml
+  <?xml version="1.0" encoding="UTF-8"?>
+  <plist version="1.0"><dict>
+    <key>Label</key><string>cl.asistente.worker</string>
+    <key>ProgramArguments</key>
+    <array>
+      <string>/ruta/al/proyecto/.venv/bin/python</string>
+      <string>manage.py</string><string>run_worker</string>
+      <string>--api</string><string>https://ai-assist-attorney.azurewebsites.net</string>
+    </array>
+    <key>WorkingDirectory</key><string>/ruta/al/proyecto</string>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>StandardOutPath</key><string>/ruta/al/proyecto/logs/worker.log</string>
+    <key>StandardErrorPath</key><string>/ruta/al/proyecto/logs/worker.err</string>
+  </dict></plist>
+  ```
+  Cárgalo: `launchctl load ~/Library/LaunchAgents/cl.asistente.worker.plist`. (Requiere la sesión
+  iniciada para el Chrome visible; si el Mac se duerme, el worker se pausa.)
+
+- **Linux (systemd + Xvfb):** `/etc/systemd/system/asistente-worker.service`:
+  ```ini
+  [Unit]
+  Description=asistente-legal worker
+  After=network-online.target
+  [Service]
+  WorkingDirectory=/ruta/al/proyecto
+  ExecStart=/usr/bin/xvfb-run -a /ruta/al/proyecto/.venv/bin/python manage.py run_worker --api https://ai-assist-attorney.azurewebsites.net
+  Restart=always
+  EnvironmentFile=/ruta/al/proyecto/.env
+  [Install]
+  WantedBy=multi-user.target
+  ```
+  `sudo systemctl enable --now asistente-worker`.
+
+---
+
+## 2. Tareas programadas (cron) — qué hace cada una
+
+Corren on-premise (acceso a la BD + PJUD). Para qué sirve cada comando:
+
+| Comando | Qué hace | Cadencia sugerida |
+|---|---|---|
+| `update_due_causas --ingest` | Revisa las causas que tocan según la **frecuencia de cada usuario**, scrapea **solo lo que cambió** (incremental, reusa el navegador), indexa al RAG, detecta fechas, y **cobra** la actualización a cada seguidor. Detecta trámites nuevos y deja notificaciones pendientes. | Diario, 06:00 |
+| `send_digests` | Envía por correo los **digests de novedades** pendientes (por usuario: resumen + análisis IA + recomendación dirigida). Respeta el anti-spam (1 cada 24 h por usuario). | Cada 2 h |
+| `enviar_avisos_agenda` | Manda un correo por usuario con sus **fechas próximas** (audiencias, comparendos, remates) según la anticipación que configuró. Cobra `agenda_reminder` solo al enviar. | Diario, 07:00 |
+
+**Crontab de ejemplo** (en el host on-prem). Ojo: `update_due_causas` **scrapea** (necesita
+navegador); en un servidor Linux va con `xvfb-run`. `send_digests` y `enviar_avisos_agenda` **no**
+usan navegador → corren bien desde cron en cualquier lado.
+```cron
+# Actualiza y cobra por cadencia + detecta novedades (06:00)
+0 6 * * *   cd /ruta/al/proyecto && xvfb-run -a /ruta/al/proyecto/.venv/bin/python manage.py update_due_causas --ingest --max 0 >> logs/update.log 2>&1
+# Envía los digests de novedades (cada 2 horas)
+0 */2 * * * cd /ruta/al/proyecto && /ruta/al/proyecto/.venv/bin/python manage.py send_digests >> logs/digests.log 2>&1
+# Avisos de agenda (07:00)
+0 7 * * *   cd /ruta/al/proyecto && /ruta/al/proyecto/.venv/bin/python manage.py enviar_avisos_agenda >> logs/agenda.log 2>&1
+```
+
+> **En tu Mac:** `cron` no ve la sesión gráfica (Aqua), así que el de scraping (`update_due_causas`)
+> desde `crontab` puede no abrir el navegador. Para scraping programado conviene el servidor Linux
+> con Xvfb, o correrlo en tu sesión. Los otros dos sí andan por `crontab` del Mac.
+
+> **Para que SALGAN los correos** hace falta SMTP en el `.env`/app settings (`EMAIL_HOST_USER`,
+> `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`); si están vacíos, los correos van a consola/log y no
+> se envían.
+
+Referencia de todos los comandos: `docs/COMANDOS.md`. Arquitectura: `docs/ARQUITECTURA.md`.
+</content>
