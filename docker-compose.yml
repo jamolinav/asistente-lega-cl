@@ -18,5 +18,27 @@ services:
       timeout: 3s
       retries: 10
 
+  # Agente Azure Relay (azbridge): expone el Postgres on-premise al App Service en la nube
+  # vía Hybrid Connections, usando SOLO salida HTTPS (443). No abre puertos ni necesita IP fija.
+  # Reenvía la hybrid connection del relay -> al servicio `db` (Postgres) en esta misma red.
+  #
+  # Antes de levantarlo:
+  #   1) Descarga la imagen OCI de https://github.com/Azure/azure-relay-bridge/releases
+  #      (archivo azbridge-oci-image-*.tar) y haz:  docker load -i azbridge-oci-image-*.tar
+  #      Anota el tag que imprime (ej. azbridge:1.x.x) y ponlo en AZBRIDGE_IMAGE del .env
+  #   2) En el .env define (sin comillas):
+  #        AZBRIDGE_IMAGE=azbridge:1.x.x
+  #        RELAY_NAME=<EntityPath del Hybrid Connection en el relay>
+  #        RELAY_CXN=Endpoint=sb://relay-asistente-legal.servicebus.windows.net/;SharedAccessKeyName=defaultListener;SharedAccessKey=...;EntityPath=<RELAY_NAME>
+  azbridge:
+    image: ${AZBRIDGE_IMAGE}
+    platform: linux/amd64   # la imagen oficial es amd64; en Mac Apple Silicon corre emulada
+    container_name: asistente_azbridge
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["-T", "${RELAY_NAME}:db:5432", "-x", "${RELAY_CXN}", "-v"]
+
 volumes:
   pgdata:

@@ -3,6 +3,21 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.7.1] — 2026-06 — Preparación para despliegue en Azure App Service
+
+### Agregado
+- **WhiteNoise** para servir estáticos en App Service (middleware + `CompressedStaticFilesStorage`
+  en producción).
+- `requirements.txt` en la raíz (lo que instala Oryx) que referencia `requirements/base.txt`.
+- `startup.sh`: migra, junta estáticos y arranca ASGI (gunicorn + uvicorn worker, timeout largo
+  para el long-poll del chat).
+- `CSRF_TRUSTED_ORIGINS` configurable (default `https://*.azurewebsites.net`).
+
+### Infra
+- Conectividad nube↔on-premise vía **Azure Relay Hybrid Connection** + agente **azbridge** (servicio
+  en `docker-compose.yml`): el App Service alcanza el Postgres on-premise solo con salida HTTPS, sin
+  exponer la red ni IP fija.
+
 ## [2.7.0] — 2026-06 — Sesión estilo Selenium (una ventana, "Limpiar" entre causas)
 
 ### Cambiado
