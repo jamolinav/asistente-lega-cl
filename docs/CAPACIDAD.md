@@ -1,0 +1,119 @@
+# Capacidad, recursos y crecimiento — asistente·legal
+
+Análisis para planificar el crecimiento de **~109 causas (2 usuarios)** a **10.000 causas**.
+Las cifras de almacenamiento son **medidas**; las de base de datos son **estimaciones** (mídelas
+con las consultas del final, porque la BD vive en tu Postgres/Docker).
+
+## 1. Estado actual (medido)
+
+| Recurso | Valor | Por causa |
+|---|---|---|
+| `storage/` total | **1,8 GB** | ~15,4 MB |
+| PDFs | 10.540 archivos · **1,71 GB** | ~95 PDFs · 166 KB c/u |
+| Recortes OCR (PNG) | 869 · 11 MB | despreciable |
+| Causas | 111 | — |
+
+El **PDF es el 95% del peso**. Las causas grandes (muchos trámites) pesan 50–71 MB cada una.
+
+## 2. Proyección a 1.000 y 10.000 causas
+
+Asumiendo un perfil similar (~15 MB y ~95 PDFs por causa; varía según el tamaño de la causa):
+
+| Recurso | 109 (hoy) | 1.000 | 10.000 | Crece |
+|---|---|---|---|---|
+| **PDFs (disco)** | 1,7 GB | ~15 GB | **~150 GB** (150–250 GB con varianza) | lineal con nº de causas |
+| **PDFs (archivos)** | 10,5 mil | ~95 mil | **~950 mil** | lineal |
+| **pgvector (RAG)** | ~0,4–0,8 GB* | ~4–7 GB* | **~40–70 GB*** | lineal con nº de chunks |
+| **Tablas relacionales** (trámites, litigantes, notif.) | decenas de MB | ~cientos de MB | **~pocos GB** | lineal, barato |
+| **Trámites (`historia`)** | ~10 mil | ~95 mil | **~950 mil filas** | trivial para Postgres |
+
+\* Estimación: ~300–600 chunks por causa × ~8–12 KB por chunk (vector 1024×4 B = 4 KB + índice
+HNSW ~4–5 KB + texto/tsvector ~2–3 KB). **Mídelo con las consultas de §6.**
+
+**Resumen:** a 10.000 causas hablamos de **~150 GB de PDFs + ~40–70 GB de vectores** ≈ **~200 GB**
+de datos persistentes, más la carga **operativa** de procesarlas (lo más limitante, ver §4).
+
+## 3. Recursos y cómo escalan
+
+- **Almacenamiento de PDFs (disco):** el que más crece (lineal). 150 GB+ no cabe cómodo en el disco
+  de un servidor pequeño ni conviene respaldarlo en el mismo lugar.
+- **pgvector (embeddings):** crece con el nº de **chunks**, no de causas directamente. El índice HNSW
+  vive en RAM para ser rápido: ~40–70 GB de vectores **necesitan RAM proporcional** (o degrada).
+- **Cómputo de embeddings (bge-m3 local):** re-embeber 950 mil chunks es **horas/días de CPU**.
+  En CPU, bge-m3 hace ~decenas de chunks/seg; con GPU, mucho más.
+- **Scraping (Playwright + Chrome real):** **el cuello de botella operativo**. Cada causa toma
+  ~1–3 min (navegar + descargar ~95 PDFs, sin estresar PJUD). 10.000 causas en cadencia semanal =
+  **~1.400 causas/día**; 1 worker hace ~20–40/hora → se necesitan **varios workers** o ventanas largas.
+- **LLM (chat + análisis IA + recomendación dirigida):** escala con el **uso**, no con el nº de causas.
+  Costo controlado por tarifas y el panel de rentabilidad. El análisis de trámite ya se **cachea y
+  comparte** entre seguidores (no se multiplica por usuario).
+- **Correos (digests + agenda):** escala con usuarios × causas con novedades. Barato (SES ~$0,0001).
+
+## 4. Cuellos de botella y límites (en orden de urgencia)
+
+1. **Throughput de scraping** — a miles de causas, procesarlas a tiempo es el límite real. PJUD no
+   se puede martillar; hay que paralelizar con cuidado (varios workers, cadencia, ventanas).
+2. **Disco de PDFs** — 150 GB+ en disco local del worker es frágil (respaldo, fallas, costo).
+3. **RAM para el índice pgvector** — HNSW rinde si el índice cabe en memoria; 40–70 GB de vectores
+   exige un servidor con bastante RAM o degradación de latencia.
+4. **Re-embeber** — cambiar de modelo de embeddings obliga a recalcular todo: a 10K causas es carísimo.
+5. **Reproceso masivo** — un `baseline --force` sobre 10K causas es una operación de días.
+
+## 5. Recomendaciones de diseño (elasticidad + mantención)
+
+### Ahora (barato, alto impacto)
+- **PDFs → almacenamiento de objetos** (S3 / Azure Blob / **MinIO** on-premise) en vez del disco
+  local; la BD guarda solo la **referencia**. Desacopla el crecimiento del disco del servidor y
+  permite respaldo/lifecycle. *Es el cambio más importante para crecer.*
+- **Retención / archivado:** causas **concluidas** (estado "Terminada/Archivada") → mover sus PDFs a
+  almacenamiento frío y **podar sus chunks** del RAG (o marcarlos inactivos). No todo merece estar
+  "caliente" para siempre.
+- **No indexar ruido al RAG:** los **"Certificados de envío"** (ya marcados `doc_n>=1`) son boilerplate;
+  excluirlos del RAG baja chunks/almacenamiento sin perder valor.
+- **`limpiar_reportes`** (ya existe) para los artefactos de revisión.
+
+### Pronto (al pasar de ~1.000 causas)
+- **Versionar los embeddings** (`modelo`+`dim` por chunk) para **no** re-embeber todo al cambiar de
+  modelo; re-embeber solo lo que se consulta o de forma incremental.
+- **pgvector: cuantización** (`halfvec`/int8) → reduce los vectores 2–4× (RAM y disco). Ajustar
+  `m`/`ef_search` del HNSW según recall vs. memoria. `VACUUM`/reindex periódicos.
+- **Worker pool + cola:** escalar el worker horizontalmente (ya hay cola de Jobs + long polling).
+  Cadencia por usuario ya deduplica el scrape; repartir las corridas en el día.
+- **Monitoreo:** crecimiento de `storage/`, tamaño de la BD, nº de chunks, tasa de éxito de scraping,
+  y gasto LLM (panel de rentabilidad). Alertas de disco/RAM.
+
+### A escala (10.000+)
+- **Particionar** `historia` y `rag_ragchunk` (por causa/org o por fecha) y revisar índices.
+- **Postgres dedicado** con RAM suficiente para el índice + réplicas de lectura si el chat lo exige.
+- **GPU para embeddings** en el worker, o un servicio de embeddings dedicado.
+- **Pool de conexiones** (PgBouncer) si crecen los workers/usuarios concurrentes.
+- **Respaldo y DR:** PDFs en object storage con versionado; dumps de Postgres; plan de restauración.
+
+## 6. Consultas para medir tu base de datos (Postgres real)
+
+Corre esto en tu Postgres (psql o el panel del Docker) para reemplazar las estimaciones por datos:
+
+```sql
+-- Tamaño total de la base
+SELECT pg_size_pretty(pg_database_size(current_database())) AS total;
+
+-- Tablas más grandes (revela dónde está el peso, incl. pgvector)
+SELECT relname, pg_size_pretty(pg_total_relation_size(relid)) AS size
+FROM pg_catalog.pg_statio_user_tables
+ORDER BY pg_total_relation_size(relid) DESC LIMIT 12;
+
+-- RAG: nº de chunks y peso (tabla + índice HNSW)
+SELECT count(*) AS chunks, pg_size_pretty(pg_total_relation_size('rag_ragchunk')) AS size
+FROM rag_ragchunk;
+
+-- Promedio de chunks por causa (para extrapolar)
+SELECT round(count(*)::numeric / NULLIF(count(DISTINCT causa_id),0), 0) AS chunks_por_causa
+FROM rag_ragchunk;
+
+-- Trámites y causas
+SELECT (SELECT count(*) FROM causas_historia) AS tramites,
+       (SELECT count(*) FROM causas_causa)    AS causas;
+```
+
+> Con `chunks_por_causa` real, multiplica por 10.000 y por ~10 KB para el tamaño de pgvector a escala.
+> Si los números salen muy distintos a §2, ajustamos el plan.
