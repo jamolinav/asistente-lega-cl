@@ -3,6 +3,21 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.7.0] — 2026-06 — Sesión estilo Selenium (una ventana, "Limpiar" entre causas)
+
+### Cambiado
+- El modo sesión ahora reusa **una sola ventana** (como en Selenium): carga el portal y abre el
+  panel de búsqueda una vez, y entre causa y causa **cierra el modal de detalle y pulsa "Limpiar"**
+  para resetear los combos — **sin recargar el portal**. Recargar la SPA de PJUD con la sesión ya
+  iniciada era lo que dejaba la 2ª búsqueda sin cargar el formulario (timeout + reciclaje).
+- Se separan los pasos del scraper para reusarlos en ambos flujos: `_abrir_consulta` (abre el
+  panel), `_buscar(abrir=…)`, `_leer_causa` (lectura común) y `_resetear_form` (cerrar modal +
+  `Limpiar`, `#btnConLimpiar`). El flujo de navegador-por-causa (`--no-session`, worker) no cambia.
+
+### Nota
+- Si "Limpiar" fallara, la sesión recarga el portal y reabre el panel para no quedar trabada.
+  Validado en sandbox: reuso de la 2ª causa en la misma ventana, reset entre causas, recycle/error.
+
 ## [2.6.4] — 2026-06 — Fix: contexto limpio por causa (la 2ª búsqueda dejaba de cargar)
 
 ### Corregido
