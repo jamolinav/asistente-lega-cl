@@ -38,7 +38,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: ["-T", "${RELAY_NAME}:db:5432", "-x", "${RELAY_CXN}", "-v"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Reenvía la hybrid connection al Postgres por el puerto publicado del host
+    # (host.docker.internal:5432). Es más robusto que depender de la red interna de Docker.
+    command: ["-T", "${RELAY_NAME}:host.docker.internal:5432", "-x", "${RELAY_CXN}", "-v"]
 
 volumes:
   pgdata:

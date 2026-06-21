@@ -6,15 +6,15 @@ Asistente legal con IA para causas del Poder Judicial de Chile. Un agente actúa
 
 ## Arquitectura (resumen)
 
-Dos sitios, comunicación **solo saliente** desde on-premise:
+Tres piezas, conexión **directa** (sin túnel):
 
-- **Azure App Service (nube):** UI, auth, billing, cola de Jobs (long polling), servidor MCP. Alcanza el **Postgres on-premise por un túnel** (Azure Relay Hybrid Connection + agente `azbridge`), solo con salida desde la red de casa.
-- **On-premise (Chile):** worker que hace scraping (Playwright), ingesta, **embeddings locales**, retrieval y orquestación del chat (llama al LLM en la nube hacia afuera). **PostgreSQL + pgvector** (única BD).
+- **Azure App Service (nube):** UI, auth, billing, cola de Jobs (long polling), servidor MCP. Conecta **directo** al Postgres del VPS por SQL/SSL.
+- **VPS (PostgreSQL 16 + pgvector):** única BD de producción, con IP alcanzable y SSL.
+- **On-premise (Chile):** worker que hace scraping (Playwright + Chrome real), ingesta, **embeddings locales**, retrieval y orquestación del chat (LLM hacia afuera). Conecta al Postgres del VPS y consulta los jobs por long-poll **saliente**.
 
-Los datos legales y los embeddings **viven en Chile**; a la nube solo viajan los fragmentos mínimos
-recuperados (al LLM) y los resultados de las consultas (al App Service por el túnel cifrado).
+Los **PDFs originales quedan en Chile** (disco del worker); la BD (metadatos + vectores) vive en el VPS. A la nube/LLM solo viajan los fragmentos mínimos recuperados.
 
-> Arquitectura completa (Azure, Relay, azbridge, Docker, flujos, costos): **[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)**.
+> Arquitectura completa (App Service, VPS, worker, flujos, variables, límites): **[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)**.
 
 ## Roles
 

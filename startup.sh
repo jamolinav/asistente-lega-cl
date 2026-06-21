@@ -5,8 +5,8 @@ set -e
 
 # Migraciones + estáticos (BD alcanzable vía Hybrid Connection). Para multi-instancia,
 # mueve 'migrate' a un paso de release en vez de cada arranque.
-python manage.py migrate --noinput
-python manage.py collectstatic --noinput
+#python manage.py migrate --noinput
+#python manage.py collectstatic --noinput
 
 # ASGI con uvicorn workers (chat async / long-poll). timeout alto para el long-poll.
 exec gunicorn config.asgi:application \
