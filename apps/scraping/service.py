@@ -96,6 +96,33 @@ def _persist(causa, result):
     causa.save()
 
 
+def _store_snippet_bytes(frs) -> int:
+    """Guarda en la BD (FechaSnippetImage) el PNG de cada recorte, para servirlo desde la nube.
+
+    Lee `snippet_path` (disco on-premise) y persiste los bytes. Best-effort: si el archivo no
+    existe o no se puede leer, se omite (el chat seguirá enlazando, sin imagen).
+    """
+    import os
+
+    from apps.causas.models import FechaSnippetImage
+
+    rows = []
+    for fr in frs:
+        path = getattr(fr, "snippet_path", "") or ""
+        if not fr.pk or not path or not os.path.exists(path):
+            continue
+        try:
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except Exception:  # noqa: BLE001
+            continue
+        if data:
+            rows.append(FechaSnippetImage(fecha=fr, png=data))
+    if rows:
+        FechaSnippetImage.objects.bulk_create(rows, ignore_conflicts=True)
+    return len(rows)
+
+
 def _persist_fechas(causa, pdf_files, download_dir, *, progress=None) -> int:
     """Detecta fechas de audiencia en los PDF (OCR incluido) + recorta la 'foto' del dato,
     y las guarda como FechaRelevante (reemplazo total). Idempotente por (fecha, tipo).
@@ -130,6 +157,7 @@ def _persist_fechas(causa, pdf_files, download_dir, *, progress=None) -> int:
                 snippet_path=(f.get("snippet_path") or "")[:2000], via_ocr=bool(f.get("ocr"))))
     causa.fechas_relevantes.all().delete()
     FechaRelevante.objects.bulk_create(objs)
+    _store_snippet_bytes(objs)
     # Las fechas detectadas alimentan la agenda de cada seguidor que la tenga activa.
     try:
         from apps.causas.agenda import sync_agenda_for_causa

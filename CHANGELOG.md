@@ -3,6 +3,20 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.9.1] — 2026-06 — Recortes (imágenes) visibles también en la nube
+
+### Corregido
+- Las **imágenes de los recortes** (la "foto" del dato: fechas/audiencias) no se veían en el chat
+  del **App Service** porque `snippet_path` apunta al **disco on-premise** (donde el worker generó
+  el PNG) y la nube no tiene ese archivo (404 → ❓).
+
+### Agregado
+- Modelo `causas.FechaSnippetImage` (1:1 con `FechaRelevante`): guarda el PNG **en la BD del VPS**
+  (compartida) para servirlo desde cualquier lado. El worker lo persiste al detectar fechas
+  (`_store_snippet_bytes` en la ingesta). La vista `fecha_snippet` ahora sirve **primero desde la BD**
+  y, si no, desde el archivo local (modo inline on-prem). Migración `causas.0007`.
+- Comando `backfill_snippets` (correr **on-premise**) para cargar a la BD los recortes ya existentes.
+
 ## [2.9.0] — 2026-06 — Panel de notificaciones (cadencia, urgentes, reporte de estado)
 
 ### Agregado

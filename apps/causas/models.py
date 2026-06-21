@@ -247,6 +247,25 @@ class FechaRelevante(models.Model):
         return f"{self.tipo} {self.fecha_texto} (causa {self.causa_id})"
 
 
+class FechaSnippetImage(models.Model):
+    """PNG del recorte de una FechaRelevante guardado EN LA BD (VPS, compartida).
+
+    El recorte original lo genera el worker on-premise en disco (`snippet_path`); esto persiste
+    sus bytes en la base para que el **App Service** (que no tiene ese disco) pueda servir la
+    imagen en el chat. Se reemplaza junto con su FechaRelevante (cascade)."""
+
+    fecha = models.OneToOneField(FechaRelevante, on_delete=models.CASCADE, related_name="snippet_image")
+    png = models.BinaryField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "imagen de recorte"
+        verbose_name_plural = "imágenes de recorte"
+
+    def __str__(self) -> str:
+        return f"snippet de fecha {self.fecha_id}"
+
+
 class AgendaConfig(models.Model):
     """Preferencias de agenda de un usuario (opt-in). Cobro solo al enviar avisos."""
 

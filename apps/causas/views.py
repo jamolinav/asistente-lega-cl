@@ -239,13 +239,20 @@ def _parse_date_iso(s):
 
 @login_required
 def fecha_snippet(request, pk):
-    """Sirve la imagen recortada (la 'foto' del dato) de una FechaRelevante. Solo seguidores."""
-    from django.http import FileResponse, Http404
+    """Sirve la imagen recortada (la 'foto' del dato) de una FechaRelevante. Solo seguidores.
+
+    Primero desde la BD (FechaSnippetImage, disponible en la nube); si no, desde el disco
+    on-premise (modo inline del worker). Así la imagen se ve también en el App Service.
+    """
+    from django.http import FileResponse, Http404, HttpResponse
     from .models import FechaRelevante
     fr = get_object_or_404(FechaRelevante, pk=pk, causa__usuarios=request.user)
-    if not fr.snippet_path or not os.path.exists(fr.snippet_path):
-        raise Http404("Recorte no disponible")
-    return FileResponse(open(fr.snippet_path, "rb"), content_type="image/png")
+    img = getattr(fr, "snippet_image", None)
+    if img is not None and img.png:
+        return HttpResponse(bytes(img.png), content_type="image/png")
+    if fr.snippet_path and os.path.exists(fr.snippet_path):
+        return FileResponse(open(fr.snippet_path, "rb"), content_type="image/png")
+    raise Http404("Recorte no disponible")
 
 
 @login_required
