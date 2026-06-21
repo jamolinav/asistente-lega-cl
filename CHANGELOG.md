@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.6.1] — 2026-06 — Fix: ORM de Django dentro de la sesión de navegador
+
+### Corregido
+- `update_due_causas` en modo sesión fallaba en cada causa con `SynchronousOnlyOperation`
+  ("You cannot call this from an async context"): al mantener el navegador abierto, Playwright
+  (sync) deja vivo un loop asyncio en el hilo y el ORM de Django corre "dentro" de ese contexto.
+  Se desactiva el guardia async-unsafe **solo** en el proceso del comando/worker y **solo** al usar
+  sesión (es seguro: un único hilo, llamadas secuenciales). El modo `--no-session` y el flujo del
+  worker (navegador propio por causa, que cierra antes del ORM) no se ven afectados.
+
 ## [2.6.0] — 2026-06 — Sesión de navegador reutilizable (scraping más rápido)
 
 ### Agregado
