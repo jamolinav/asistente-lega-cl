@@ -12,6 +12,9 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--max", type=int, default=20)
+        parser.add_argument("--user", default="", help="Email: solo las causas de ese usuario.")
+        parser.add_argument("--force", action="store_true",
+                            help="Ignora la cadencia y revisa TODAS las causas ahora (chequeo bajo demanda).")
         parser.add_argument("--dry-run", action="store_true", help="No scrapea ni cobra; solo lista.")
         parser.add_argument("--ingest", action="store_true", help="Reindexa PDFs (embeddings locales).")
         parser.add_argument("--no-bill", action="store_true", help="No cobra (solo actualiza).")
@@ -20,13 +23,21 @@ class Command(BaseCommand):
     def handle(self, *args, **o):
         from apps.causas.cadence import run_due_updates
 
+        user = None
+        if o["user"]:
+            from django.contrib.auth import get_user_model
+            user = get_user_model().objects.filter(email=o["user"].strip().lower()).first()
+            if not user:
+                self.stderr.write(self.style.ERROR(f"Usuario no encontrado: {o['user']}"))
+                return
+
         embedder = None
         if o["ingest"] and not o["dry_run"] and not o["no_scrape"]:
             from apps.llm.embeddings import LocalEmbeddingProvider
             embedder = LocalEmbeddingProvider()
 
         res = run_due_updates(
-            max_causas=o["max"], dry_run=o["dry_run"],
+            max_causas=o["max"], dry_run=o["dry_run"], user=user, force=o["force"],
             do_scrape=not o["no_scrape"], do_bill=not o["no_bill"], embedder=embedder,
         )
         self.stdout.write(self.style.SUCCESS(

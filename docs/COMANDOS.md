@@ -38,7 +38,7 @@ python manage.py createsuperuser
 | Comando | Para qué | Opciones clave |
 |---|---|---|
 | `baseline_causas` | **Carga inicial**: procesa causas por primera vez (trae todo de PJUD) **sin notificar**. Reinicia el reloj de cadencia. | `--user <email>` · `--rit C-6129-2022` (una causa) · `--status new\|all\|error\|no_info` · `--max N` · `--concurrency N` (en paralelo, 2-4 prudente) · `--delay seg` · `--force` (reprocesa aunque esté lista) · `--no-ingest` (solo metadatos, no indexa PDFs) · `--headful` / `--headless` · `--bill` (cobra el alta) |
-| `update_due_causas` | **Actualización por cadencia**: scrapea las causas que toca, cobra a cada seguidor según SU frecuencia y **detecta+notifica trámites nuevos**. Programar por cron. | `--max N` · `--dry-run` (solo lista) · `--ingest` · `--no-bill` · `--no-scrape` |
+| `update_due_causas` | **Actualización por cadencia**: scrapea las causas que toca, cobra a cada seguidor según SU frecuencia y **detecta+notifica trámites nuevos**. Programar por cron. | `--user <email>` · `--force` (ignora la cadencia: revisa TODAS ahora) · `--max N` · `--dry-run` · `--ingest` · `--no-bill` · `--no-scrape` |
 | `reparar_causas` | Mapea corte/tribunal de causas importadas con IA (texto libre) al **catálogo oficial**, deduciendo la corte del tribunal. Deja en `new` para reprocesar. | `--status error\|new\|all` · `--user <email>` · `--rit ...` · `--dry-run` · `--keep-status` |
 | `add_causa` | Agrega una causa por línea de comando (textos exactos del combobox de PJUD). | `--email` `--corte` `--tribunal` `--tipo` `--rol` `--anio` |
 | `ingest_causa_pdfs` | Reindexa al RAG los PDFs de una causa ya descargados (sin scrapear). | `--causa-id N` `--dir <carpeta>` |

@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.3.0] — 2026-06 — Revisión bajo demanda
+
+### Agregado
+- `update_due_causas` acepta `--user <email>` (acota a un usuario) y `--force` (ignora la
+  cadencia y revisa todas sus causas ahora): permite chequear novedades y disparar correos bajo
+  demanda, sin esperar a que la frecuencia las marque como "due".
+
 ## [2.2.1] — 2026-06 — Documentación de comandos + limpieza
 
 ### Agregado

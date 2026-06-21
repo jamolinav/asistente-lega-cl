@@ -63,11 +63,12 @@ def due_causas(now=None, default_freq: str = "weekly", limit: int | None = None)
 
 def run_due_updates(*, now=None, max_causas: int | None = None, do_scrape: bool = True,
                     do_bill: bool = True, embedder=None, headless=None,
-                    dry_run: bool = False) -> dict:
+                    dry_run: bool = False, user=None, force: bool = False) -> dict:
     """Procesa y COBRA por cadencia. Devuelve un resumen contable.
 
     Cada seguidor paga su actualización según su frecuencia; el scrape se hace una sola
-    vez por causa cuando algún due lo necesita.
+    vez por causa cuando algún due lo necesita. `user` acota a un usuario; `force` ignora
+    la cadencia y revisa TODAS sus causas ahora (útil para chequear/probar bajo demanda).
     """
     from django.conf import settings as dj
     from apps.accounts.services import get_or_create_primary_org
@@ -80,9 +81,11 @@ def run_due_updates(*, now=None, max_causas: int | None = None, do_scrape: bool 
 
     # Seguidores "due" de cobro, agrupados por causa.
     due_by_causa: dict[int, list] = {}
-    for s in (CausaUserSettings.objects.exclude(update_frequency="never")
-              .select_related("causa", "user")):
-        if s.last_billed_at is None or (now - s.last_billed_at) >= _interval(s.update_frequency):
+    qs = CausaUserSettings.objects.exclude(update_frequency="never").select_related("causa", "user")
+    if user is not None:
+        qs = qs.filter(user=user)
+    for s in qs:
+        if force or s.last_billed_at is None or (now - s.last_billed_at) >= _interval(s.update_frequency):
             due_by_causa.setdefault(s.causa_id, []).append(s)
 
     count = 0
@@ -95,8 +98,8 @@ def run_due_updates(*, now=None, max_causas: int | None = None, do_scrape: bool 
         res["causas"] += 1
         count += 1
 
-        # ¿algún due necesita datos más frescos que su cadencia?
-        needs_scrape = any(not _within(causa.last_updated_at, s.update_frequency, now) for s in due_list)
+        # ¿algún due necesita datos más frescos que su cadencia? (con force, siempre se re-scrapea)
+        needs_scrape = force or any(not _within(causa.last_updated_at, s.update_frequency, now) for s in due_list)
         if dry_run:
             continue
 
