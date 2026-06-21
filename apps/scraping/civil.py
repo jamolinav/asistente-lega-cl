@@ -747,30 +747,37 @@ class CivilSession:
 
     def __init__(self, scraper: "CivilScraper"):
         self.s = scraper
-        self._p = self._browser = self._context = self._page = None
+        self._p = self._browser = self._context = None
 
     def open(self) -> "CivilSession":
         from playwright.sync_api import sync_playwright
         self._p = sync_playwright().start()
         self._browser, real = _launch_browser(self._p, self.s.headless)
         self._context = _new_context(self._browser, ua=None if real else BROWSER_UA)
-        self._page = self._context.new_page()
-        self._page.set_default_timeout(self.s.timeout_ms)
         return self
 
     def scrape(self, *, corte_pjud, tribunal_pjud, libro_pjud, rol, anio, download_dir,
                force_refresh=False) -> ScrapeResult:
-        """Una causa sobre el navegador compartido. Los errores de configuración (datos ≠ PJUD)
-        devuelven found=False sin reintentar; cualquier otra excepción se propaga para que el
-        runner recicle la sesión y reintente en un navegador fresco."""
+        """Una causa sobre el navegador compartido. Abre una PÁGINA NUEVA y limpia por causa
+        (DOM sin restos del modal/formulario de la anterior) reusando browser+contexto = la
+        sesión: lo caro es relanzar Chrome, no crear una página. Los errores de configuración
+        (datos ≠ PJUD) devuelven found=False sin reintentar; cualquier otra excepción se propaga
+        para que el runner recicle la sesión y reintente en un navegador nuevo."""
         os.makedirs(download_dir, exist_ok=True)
+        page = self._context.new_page()
+        page.set_default_timeout(self.s.timeout_ms)
         try:
-            return self.s._run_steps(self._page, self._context, corte_pjud=corte_pjud,
+            return self.s._run_steps(page, self._context, corte_pjud=corte_pjud,
                                      tribunal_pjud=tribunal_pjud, libro_pjud=libro_pjud, rol=rol,
                                      anio=anio, download_dir=download_dir, force_refresh=force_refresh)
         except ScrapeConfigError as exc:
             logger.warning("[civil] %s", exc)
             return ScrapeResult(found=False, error=str(exc))
+        finally:
+            try:
+                page.close()  # cierra la pestaña de esta causa; el navegador/sesión siguen vivos
+            except Exception:  # noqa: BLE001
+                pass
 
     def recycle(self) -> "CivilSession":
         self.close()
@@ -784,4 +791,4 @@ class CivilSession:
                 fn()
             except Exception:  # noqa: BLE001
                 pass
-        self._p = self._browser = self._context = self._page = None
+        self._p = self._browser = self._context = None

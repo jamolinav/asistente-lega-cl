@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.6.2] — 2026-06 — Fix: página nueva por causa en la sesión
+
+### Corregido
+- En modo sesión, a partir de la 2ª causa el clic en el portal se colgaba
+  (`Locator.click: Timeout 30000ms`): se reusaba la **misma página**, que conservaba el modal/
+  formulario de la causa anterior y dejaba botones no accionables. Ahora la sesión abre una
+  **página nueva y limpia por causa** reusando browser+contexto (la sesión/cookies). Lo caro es
+  relanzar Chrome, no crear una pestaña → se mantiene la ganancia de velocidad y desaparece el
+  cuelgue. La pestaña se cierra al terminar cada causa.
+
 ## [2.6.1] — 2026-06 — Fix: ORM de Django dentro de la sesión de navegador
 
 ### Corregido
