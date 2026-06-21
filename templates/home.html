@@ -1,40 +1,299 @@
 {% extends "base.html" %}
-{% block title %}asistente-legal-cl — tu abogado AI sobre causas reales{% endblock %}
+{% block title %}asistente·legal — el asistente con IA que conoce tus causas{% endblock %}
 {% block content %}
-<section class="bg-gradient-to-b from-white to-slate-50">
-  <div class="mx-auto max-w-5xl px-4 py-20 text-center">
-    <span class="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-medium text-indigo-700">Causas civiles · Poder Judicial de Chile</span>
-    <h1 class="mt-5 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
-      Un abogado con IA que <span class="text-indigo-600">conoce tus causas</span>
-    </h1>
-    <p class="mx-auto mt-5 max-w-2xl text-lg text-slate-600">
-      Analiza causas reales con contexto, detecta trámites nuevos y te avisa automáticamente.
-      Privado: tus datos se procesan en Chile.
-    </p>
-    <div class="mt-8 flex justify-center gap-3">
-      <a href="{% url 'register' %}" class="btn btn-primary px-6 py-3 text-base">Crear cuenta — USD 100 de regalo</a>
-      <a href="{% url 'login' %}" class="btn btn-soft px-6 py-3 text-base">Ingresar</a>
+<style>
+  /* ── Animaciones del home (livianas, respetan prefers-reduced-motion) ── */
+  .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+  .reveal.in{opacity:1;transform:none}
+  .reveal.d1{transition-delay:.08s}.reveal.d2{transition-delay:.16s}.reveal.d3{transition-delay:.24s}
+  @keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  @keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(79,70,229,.45)}70%{box-shadow:0 0 0 14px rgba(79,70,229,0)}100%{box-shadow:0 0 0 0 rgba(79,70,229,0)}}
+  @keyframes blink{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+  @keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes barGrow{from{width:0}}
+  @keyframes sweep{0%{transform:translateX(-120%)}100%{transform:translateX(220%)}}
+  .hero-blob{position:absolute;border-radius:9999px;filter:blur(60px);opacity:.45;z-index:0}
+  .tdot{display:inline-block;width:6px;height:6px;margin:0 1px;border-radius:50%;background:#94a3b8;animation:blink 1.2s infinite}
+  .tdot:nth-child(2){animation-delay:.2s}.tdot:nth-child(3){animation-delay:.4s}
+  .demo-msg{animation:slideIn .35s ease both}
+  .float{animation:floatY 5s ease-in-out infinite}
+  .pulse{animation:pulseRing 2.2s infinite}
+  .shine{position:relative;overflow:hidden}
+  .shine::after{content:"";position:absolute;top:0;left:0;width:40%;height:100%;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);animation:sweep 3.5s infinite}
+  .grad-text{background:linear-gradient(90deg,#4f46e5,#7c3aed 60%,#0ea5e9);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  @media (prefers-reduced-motion: reduce){
+    .reveal{opacity:1!important;transform:none!important;transition:none}
+    .float,.pulse,.shine::after{animation:none}
+  }
+</style>
+
+<!-- ───────────────────────── HERO ───────────────────────── -->
+<section class="relative overflow-hidden">
+  <div class="hero-blob float" style="background:#6366f1;width:340px;height:340px;top:-80px;left:-60px"></div>
+  <div class="hero-blob float" style="background:#22d3ee;width:300px;height:300px;top:120px;right:-70px;animation-delay:1.2s"></div>
+  <div class="relative z-10 mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 lg:grid-cols-2 lg:py-24">
+    <div class="reveal">
+      <span class="inline-flex items-center gap-2 rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">
+        <span class="relative flex h-2 w-2"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-75"></span><span class="relative inline-flex h-2 w-2 rounded-full bg-indigo-600"></span></span>
+        IA legal · Causas civiles · Poder Judicial de Chile
+      </span>
+      <h1 class="mt-5 text-4xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-5xl">
+        El asistente con IA que <span class="grad-text">conoce cada una de tus causas</span>
+      </h1>
+      <p class="mt-5 max-w-xl text-lg text-slate-600">
+        Centraliza tus causas del Poder Judicial, pregúntale lo que sea en lenguaje natural y recibe
+        alertas con análisis de IA cuando algo se mueve. Tú decides; la IA hace el trabajo pesado.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        {% if user.is_authenticated %}
+          <a href="{% url 'chat_list' %}" class="btn btn-primary px-6 py-3 text-base shine">💬 Ir al chat</a>
+          <a href="{% url 'causas_list' %}" class="btn btn-soft px-6 py-3 text-base">Mis causas</a>
+        {% else %}
+          <a href="{% url 'register' %}" class="btn btn-primary px-6 py-3 text-base shine">Crear cuenta — USD 100 de regalo</a>
+          <a href="#features" class="btn btn-soft px-6 py-3 text-base">Ver cómo funciona ↓</a>
+        {% endif %}
+      </div>
+      <p class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+        <span>✓ Sin tarjeta de crédito</span><span>✓ Datos protegidos</span><span>✓ Cancelas cuando quieras</span>
+      </p>
     </div>
-    <div class="mx-auto mt-16 grid max-w-4xl gap-6 sm:grid-cols-3 text-left">
-      <div class="rounded-2xl border border-slate-200 bg-white p-5">
-        <div class="text-2xl">📑</div>
-        <h3 class="mt-2 font-semibold">Contexto real</h3>
-        <p class="mt-1 text-sm text-slate-600">Responde leyendo los trámites de tu causa y cita la fuente.</p>
-      </div>
-      <div class="rounded-2xl border border-slate-200 bg-white p-5">
-        <div class="text-2xl">🔔</div>
-        <h3 class="mt-2 font-semibold">Alertas automáticas</h3>
-        <p class="mt-1 text-sm text-slate-600">Detecta novedades y te notifica sin saturarte.</p>
-      </div>
-      <div class="rounded-2xl border border-slate-200 bg-white p-5">
-        <div class="text-2xl">🔒</div>
-        <h3 class="mt-2 font-semibold">Privacidad</h3>
-        <p class="mt-1 text-sm text-slate-600">Embeddings locales; tu causa no sale de Chile.</p>
+
+    <!-- Demo de chat animada (muestra el producto real: progreso + cita + sugerencias) -->
+    <div class="reveal d2">
+      <div class="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-white p-3 shadow-2xl shadow-indigo-500/10">
+        <div class="flex items-center gap-2 border-b border-slate-100 px-3 pb-3">
+          <span class="h-3 w-3 rounded-full bg-rose-400"></span>
+          <span class="h-3 w-3 rounded-full bg-amber-400"></span>
+          <span class="h-3 w-3 rounded-full bg-emerald-400"></span>
+          <span class="ml-2 text-xs font-medium text-slate-400">Causa C-2371-2024 · Quiebra / Reemprendimiento</span>
+        </div>
+        <div id="demoChat" class="flex min-h-[330px] flex-col gap-2.5 p-3 text-sm"></div>
+        <div class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2">
+          <span class="flex-1 text-slate-300">Escribe tu pregunta…</span>
+          <span class="grid h-7 w-7 place-items-center rounded-lg bg-indigo-600 text-white">➤</span>
+        </div>
       </div>
     </div>
-    <p class="mx-auto mt-10 max-w-2xl text-xs text-slate-400">
-      La IA es un apoyo y no constituye asesoría legal. Toda la información debe ser verificada con las fuentes oficiales.
+  </div>
+</section>
+
+<!-- ─────────────── Tira de confianza ─────────────── -->
+<section class="border-y border-slate-100 bg-slate-50/60">
+  <div class="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-7 text-center sm:grid-cols-4">
+    <div class="reveal"><div class="text-2xl font-extrabold text-slate-900">PJUD</div><div class="text-xs text-slate-500">Causas civiles reales</div></div>
+    <div class="reveal d1"><div class="text-2xl font-extrabold text-slate-900">🇨🇱</div><div class="text-xs text-slate-500">Procesamiento en Chile</div></div>
+    <div class="reveal d2"><div class="text-2xl font-extrabold text-slate-900">RAG</div><div class="text-xs text-slate-500">Responde citando la fuente</div></div>
+    <div class="reveal d3"><div class="text-2xl font-extrabold text-slate-900">24/7</div><div class="text-xs text-slate-500">Monitoreo automático</div></div>
+  </div>
+</section>
+
+<!-- ─────────────── FEATURES ─────────────── -->
+<section id="features" class="mx-auto max-w-6xl px-4 py-16 sm:py-20">
+  <div class="reveal mx-auto max-w-2xl text-center">
+    <h2 class="text-3xl font-bold text-slate-900">Todo tu trabajo procesal, en un solo lugar</h2>
+    <p class="mt-3 text-slate-600">Desde la pregunta más simple hasta no perder nunca un plazo. Esto es lo que hace por ti.</p>
+  </div>
+
+  <!-- 1. Chat -->
+  <div class="mt-16 grid items-center gap-10 lg:grid-cols-2">
+    <div class="reveal">
+      <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Chat con IA</span>
+      <h3 class="mt-2 text-2xl font-bold text-slate-900">Pregúntale lo que sea a tus causas</h3>
+      <p class="mt-3 text-slate-600">Como le preguntarías a un colega: <em>“¿Tengo algún plazo corriendo?”</em>,
+        <em>“resume los últimos movimientos”</em>, <em>“¿qué resolvió el tribunal?”</em>. Responde leyendo
+        tus causas y <b>cita la fuente</b>. Puedes preguntar por una causa o por todas a la vez.</p>
+      <ul class="mt-4 space-y-2 text-sm text-slate-600">
+        <li class="flex gap-2"><span class="text-indigo-600">✓</span> Lenguaje natural, respuestas con contexto real</li>
+        <li class="flex gap-2"><span class="text-indigo-600">✓</span> Sugerencias inteligentes según la conversación</li>
+        <li class="flex gap-2"><span class="text-indigo-600">✓</span> Te muestra la “foto” del documento donde está el dato</li>
+      </ul>
+    </div>
+    <div class="reveal d1 rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-indigo-500/5">
+      <div class="flex justify-end"><div class="max-w-[80%] rounded-2xl bg-indigo-600 px-4 py-2 text-sm text-white">¿Qué se resolvió en la última audiencia?</div></div>
+      <div class="mt-2 flex"><div class="max-w-[85%] rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700">
+        El tribunal <b>acogió la excepción</b> y fijó <b>nuevo remate para el 17/06/2025</b>.
+        <span class="mt-1 block text-xs text-indigo-500">📎 Fuente: resolución del 12/06/2025</span></div></div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <span class="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs text-indigo-700">¿Qué pasa si no asisto?</span>
+        <span class="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs text-indigo-700">Agéndalo</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Ingesta -->
+  <div class="mt-20 grid items-center gap-10 lg:grid-cols-2">
+    <div class="reveal d1 order-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-indigo-500/5 lg:order-1">
+      <div class="mb-3 flex items-center gap-2 text-xs text-slate-400"><span>Importando…</span><span class="ml-auto text-indigo-600 font-semibold">42 causas</span></div>
+      <div class="space-y-2">
+        <div class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs"><span>📄 listado_causas.xlsx</span><span class="ml-auto rounded-full bg-emerald-100 px-2 text-emerald-700">leído</span></div>
+        <div class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs"><span>📋 texto pegado del correo</span><span class="ml-auto rounded-full bg-emerald-100 px-2 text-emerald-700">12 RIT</span></div>
+        <div class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs"><span>🏛️ extraído de PJUD</span><span class="ml-auto rounded-full bg-indigo-100 px-2 text-indigo-700">auto</span></div>
+        <div class="h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-indigo-600" style="width:100%;animation:barGrow 1.6s ease both"></div></div>
+      </div>
+    </div>
+    <div class="reveal order-1 lg:order-2">
+      <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Carga masiva</span>
+      <h3 class="mt-2 text-2xl font-bold text-slate-900">Sube decenas de causas, sin importar el formato</h3>
+      <p class="mt-3 text-slate-600">Pega un listado, sube una planilla, o deja que el sistema las extraiga
+        del portal. La IA <b>ordena el desorden</b>: identifica el RIT, tribunal y carátula aunque vengan
+        despeinados. Decenas de causas en minutos, no en tardes.</p>
+    </div>
+  </div>
+
+  <!-- 3. Notificaciones + análisis IA -->
+  <div class="mt-20 grid items-center gap-10 lg:grid-cols-2">
+    <div class="reveal">
+      <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Alertas con IA</span>
+      <h3 class="mt-2 text-2xl font-bold text-slate-900">Entérate primero, sin revisar el portal</h3>
+      <p class="mt-3 text-slate-600">Detectamos cada <b>trámite nuevo</b>, lo pasamos por <b>análisis de IA</b> y,
+        si eres litigante, te decimos qué significa para <b>tu rol</b> y qué conviene hacer. Tú eliges:
+        un resumen 2 veces por semana, diario, o lo <b>urgente al instante</b>.</p>
+      <ul class="mt-4 space-y-2 text-sm text-slate-600">
+        <li class="flex gap-2"><span class="text-indigo-600">✓</span> Recomendación personalizada según seas demandante o demandado</li>
+        <li class="flex gap-2"><span class="text-indigo-600">✓</span> Sin saturarte: tú defines la frecuencia</li>
+      </ul>
+    </div>
+    <div class="reveal d1 rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-indigo-500/5">
+      <div class="flex items-start gap-3">
+        <div class="pulse grid h-10 w-10 shrink-0 place-items-center rounded-full bg-indigo-600 text-white">🔔</div>
+        <div class="flex-1">
+          <div class="flex items-center gap-2"><b class="text-sm text-slate-900">Nuevo trámite detectado</b><span class="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">Urgente</span></div>
+          <p class="mt-1 text-sm text-slate-600">“Resolución: cita a junta de acreedores (21/07/2025)”.</p>
+          <div class="mt-2 rounded-lg border-l-4 border-indigo-500 bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
+            💡 <b>Para ti como abogado de la deudora:</b> prepara la nómina de créditos y verifica la
+            comparecencia; el plazo corre desde la notificación.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 + 5: Conversaciones por causa + Agenda -->
+  <div class="mt-20 grid gap-6 md:grid-cols-2">
+    <div class="reveal rounded-2xl border border-slate-200 bg-white p-6 shadow-lg shadow-indigo-500/5">
+      <div class="text-2xl">🧵</div>
+      <h3 class="mt-2 text-xl font-bold text-slate-900">Una conversación por causa</h3>
+      <p class="mt-2 text-slate-600">Cada causa tiene su propio hilo, con memoria. Retomas donde quedaste
+        y mantienes el contexto separado y ordenado.</p>
+      <div class="mt-4 space-y-1.5">
+        <div class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs"><span>💬</span> C-2371-2024 · Quiebra <span class="ml-auto text-slate-400">hoy</span></div>
+        <div class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs"><span>💬</span> C-1180-2025 · Cobro de pesos <span class="ml-auto text-slate-400">ayer</span></div>
+      </div>
+    </div>
+    <div class="reveal d1 rounded-2xl border border-slate-200 bg-white p-6 shadow-lg shadow-indigo-500/5">
+      <div class="text-2xl">📅</div>
+      <h3 class="mt-2 text-xl font-bold text-slate-900">Agenda que se arma sola</h3>
+      <p class="mt-2 text-slate-600">Detectamos audiencias, comparendos y remates en los documentos y los
+        <b>agendamos automáticamente</b>. Te avisamos con la <b>anticipación que elijas</b> para que nada se te pase.</p>
+      <div class="mt-4 space-y-1.5">
+        <div class="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"><span>⏰</span> Remate · 17/06 <span class="ml-auto font-semibold">en 5 días</span></div>
+        <div class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs"><span>📌</span> Junta de acreedores · 21/07</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────── CÓMO FUNCIONA ─────────────── -->
+<section class="bg-slate-50/60 py-16 sm:py-20">
+  <div class="mx-auto max-w-5xl px-4">
+    <div class="reveal text-center"><h2 class="text-3xl font-bold text-slate-900">En tres pasos</h2></div>
+    <div class="mt-12 grid gap-8 md:grid-cols-3">
+      <div class="reveal text-center">
+        <div class="mx-auto grid h-12 w-12 place-items-center rounded-full bg-indigo-600 text-lg font-bold text-white">1</div>
+        <h3 class="mt-4 font-semibold text-slate-900">Carga tus causas</h3>
+        <p class="mt-2 text-sm text-slate-600">Pega, sube o conecta con PJUD. Nosotros las ordenamos e indexamos.</p>
+      </div>
+      <div class="reveal d1 text-center">
+        <div class="mx-auto grid h-12 w-12 place-items-center rounded-full bg-indigo-600 text-lg font-bold text-white">2</div>
+        <h3 class="mt-4 font-semibold text-slate-900">Pregunta y agenda</h3>
+        <p class="mt-2 text-sm text-slate-600">Consulta en lenguaje natural; las fechas importantes se agendan solas.</p>
+      </div>
+      <div class="reveal d2 text-center">
+        <div class="mx-auto grid h-12 w-12 place-items-center rounded-full bg-indigo-600 text-lg font-bold text-white">3</div>
+        <h3 class="mt-4 font-semibold text-slate-900">Recibe alertas</h3>
+        <p class="mt-2 text-sm text-slate-600">Te avisamos de cada novedad con análisis IA y recomendación para tu rol.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────── SEGURIDAD / PROFESIONALISMO ─────────────── -->
+<section class="mx-auto max-w-6xl px-4 py-16 sm:py-20">
+  <div class="reveal mx-auto max-w-2xl text-center">
+    <h2 class="text-3xl font-bold text-slate-900">Pensado para profesionales serios</h2>
+    <p class="mt-3 text-slate-600">La tecnología te potencia, pero el criterio es tuyo. Por eso cuidamos tus datos y la trazabilidad.</p>
+  </div>
+  <div class="mt-12 grid gap-6 sm:grid-cols-3">
+    <div class="reveal rounded-2xl border border-slate-200 bg-white p-6">
+      <div class="text-2xl">🔒</div><h3 class="mt-2 font-semibold text-slate-900">Tus datos, protegidos</h3>
+      <p class="mt-2 text-sm text-slate-600">Los documentos originales quedan en Chile; al modelo de IA solo viajan los <b>fragmentos mínimos</b> necesarios para responder.</p>
+    </div>
+    <div class="reveal d1 rounded-2xl border border-slate-200 bg-white p-6">
+      <div class="text-2xl">📎</div><h3 class="mt-2 font-semibold text-slate-900">Trazable y verificable</h3>
+      <p class="mt-2 text-sm text-slate-600">Cada respuesta cita su fuente y te muestra el documento. Nada de respuestas “de la nada”.</p>
+    </div>
+    <div class="reveal d2 rounded-2xl border border-slate-200 bg-white p-6">
+      <div class="text-2xl">⚖️</div><h3 class="mt-2 font-semibold text-slate-900">Un apoyo, no un reemplazo</h3>
+      <p class="mt-2 text-sm text-slate-600">La IA acelera tu trabajo; la decisión profesional siempre es tuya. Verifica con la fuente oficial.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────── CTA FINAL ─────────────── -->
+<section class="px-4 pb-20">
+  <div class="reveal relative mx-auto max-w-5xl overflow-hidden rounded-3xl bg-indigo-600 px-6 py-14 text-center shadow-xl">
+    <div class="hero-blob" style="background:#a78bfa;width:280px;height:280px;top:-90px;right:-40px;opacity:.5"></div>
+    <h2 class="relative text-3xl font-bold text-white sm:text-4xl">Tu próxima audiencia no debería tomarte por sorpresa</h2>
+    <p class="relative mx-auto mt-3 max-w-xl text-indigo-100">Empieza gratis hoy. Carga tus causas, pregunta lo que necesites y deja que la IA vigile por ti.</p>
+    <div class="relative mt-8 flex flex-wrap justify-center gap-3">
+      {% if user.is_authenticated %}
+        <a href="{% url 'chat_list' %}" class="btn px-7 py-3 text-base" style="background:#fff;color:#4f46e5">💬 Ir al chat</a>
+      {% else %}
+        <a href="{% url 'register' %}" class="btn px-7 py-3 text-base" style="background:#fff;color:#4f46e5">Crear cuenta — USD 100 de regalo</a>
+        <a href="{% url 'login' %}" class="btn btn-outline px-7 py-3 text-base" style="color:#fff;border-color:rgba(255,255,255,.5)">Ya tengo cuenta</a>
+      {% endif %}
+    </div>
+    <p class="relative mx-auto mt-6 max-w-2xl text-xs text-indigo-200">
+      La IA es un apoyo y no constituye asesoría legal. Toda la información debe verificarse con las fuentes oficiales del Poder Judicial.
     </p>
   </div>
 </section>
+
+<script>
+(function(){
+  // Scroll reveal
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, {threshold:.12});
+  document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
+
+  // Demo de chat en bucle (muestra progreso real + cita + sugerencias)
+  var box = document.getElementById('demoChat');
+  if(!box) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
+  function user(t){ return el('<div class="demo-msg flex justify-end"><div class="max-w-[82%] rounded-2xl bg-indigo-600 px-3.5 py-2 text-white">'+t+'</div></div>'); }
+  function bot(t){ return el('<div class="demo-msg flex"><div class="max-w-[88%] rounded-2xl border border-slate-200 bg-white px-3.5 py-2 text-slate-700">'+t+'</div></div>'); }
+  function typing(label){ return el('<div class="demo-msg flex"><div class="rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span> <span class="ml-1 text-xs text-slate-400">'+label+'</span></div></div>'); }
+  function chips(arr){ var h=arr.map(function(c){return '<span class="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs text-indigo-700">'+c+'</span>';}).join(''); return el('<div class="demo-msg flex flex-wrap gap-2 pt-1">'+h+'</div>'); }
+  var wait = function(ms){ return new Promise(function(r){ setTimeout(r, reduce?Math.min(ms,250):ms); }); };
+  function add(node){ box.appendChild(node); box.scrollTop = box.scrollHeight; return node; }
+
+  async function run(){
+    while(true){
+      box.innerHTML='';
+      add(user('¿Tengo algún plazo corriendo en esta causa?'));
+      await wait(900);
+      var t = add(typing('Analizando tu consulta…'));
+      await wait(1100); t.querySelector('.text-xs').textContent='Buscando en los documentos…';
+      await wait(1300); t.remove();
+      add(bot('Sí. Hay un <b>remate fijado para el 17/06/2025</b> y una <b>citación a junta de acreedores el 21/07/2025</b>.<span class="mt-1 block text-xs text-indigo-500">📎 Fuente: resolución del 12/06/2025</span>'));
+      await wait(700);
+      add(chips(['¿Qué pasa si no asisto?','Agéndalo','Ver la resolución']));
+      await wait(4200);
+    }
+  }
+  run();
+})();
+</script>
 {% endblock %}

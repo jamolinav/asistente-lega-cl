@@ -139,7 +139,9 @@ def chat_state(request, pk):
     data = {"job_id": job.id, "status": job.status, "phase": job.phase,
             "percent": job.percent, "message": job.message}
     if job.status == Job.Status.DONE:
-        data["content"] = (job.result or {}).get("content") or "(sin respuesta)"
+        result = job.result or {}
+        data["content"] = result.get("content") or "(sin respuesta)"
+        data["suggestions"] = result.get("suggestions") or []
     elif job.status == Job.Status.ERROR:
         data["content"] = "Ocurrió un error procesando tu consulta. Intenta de nuevo."
     return JsonResponse(data)

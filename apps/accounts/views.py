@@ -91,6 +91,21 @@ def dashboard_router(request):
     membership = user.memberships.select_related("organization").first()
     ctx = {"membership": membership, "organization": getattr(membership, "organization", None),
            "mis_causas_count": Causa.objects.filter(usuarios=user).count()}
+    # Saldo y próximas fechas (para las tarjetas del dashboard).
+    try:
+        from apps.accounts.services import get_or_create_primary_org
+        from apps.billing.services import get_or_create_wallet
+        wallet = get_or_create_wallet(get_or_create_primary_org(user))
+        ctx["saldo"], ctx["saldo_moneda"] = wallet.balance, wallet.currency
+    except Exception:  # noqa: BLE001
+        ctx["saldo"] = None
+    try:
+        from django.utils import timezone
+        from apps.causas.models import EventoAgenda
+        ctx["proximas_fechas"] = EventoAgenda.objects.filter(
+            user=user, activo=True, fecha__gte=timezone.now().date()).count()
+    except Exception:  # noqa: BLE001
+        ctx["proximas_fechas"] = 0
     if membership and membership.is_manager:
         from apps.accounts.firm import org_member_users
         org = ctx["organization"]

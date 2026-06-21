@@ -4,13 +4,19 @@
 <div class="mx-auto max-w-6xl px-4 py-10">
   <h1 class="text-2xl font-bold text-slate-900">Hola, {{ user.full_name|default:user.email }}</h1>
   <p class="mt-1 text-slate-500">Tu espacio de trabajo.</p>
-  <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-    <a href="{% url 'chat_list' %}" class="rounded-2xl border border-slate-200 bg-white p-5 transition hover:shadow-sm">
-      <div class="text-2xl">💬</div>
-      <h3 class="mt-2 font-semibold text-slate-900">Chat</h3>
-      <p class="mt-1 text-sm text-slate-500">Pregunta sobre tus causas</p>
-    </a>
-    <a href="{% url 'causas_list' %}" class="rounded-2xl border border-slate-200 bg-white p-5 transition hover:shadow-sm">
+
+  <!-- Chat protagonista -->
+  <a href="{% url 'chat_list' %}"
+     class="mt-6 flex items-center justify-between gap-4 rounded-2xl bg-indigo-600 p-6 text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-700">
+    <div>
+      <div class="text-lg font-semibold">💬 Pregúntale a tus causas</div>
+      <p class="mt-1 text-sm text-indigo-100">Consulta en lenguaje natural, con contexto real y citando la fuente.</p>
+    </div>
+    <span class="hidden shrink-0 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-indigo-600 sm:inline-block">Abrir chat →</span>
+  </a>
+
+  <div class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+    <a href="{% url 'causas_list' %}" class="rounded-2xl border border-slate-200 bg-white p-5 transition hover:shadow-md">
       <div class="flex items-start justify-between">
         <div class="text-2xl">📁</div>
         <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-sm font-semibold text-indigo-700">{{ mis_causas_count }}</span>
@@ -18,12 +24,30 @@
       <h3 class="mt-2 font-semibold text-slate-900">Mis causas</h3>
       <p class="mt-1 text-sm text-slate-500">{{ mis_causas_count }} causa{{ mis_causas_count|pluralize }} que sigues</p>
     </a>
-    <a href="{% url 'my_billing' %}" class="rounded-2xl border border-slate-200 bg-white p-5 transition hover:shadow-sm">
-      <div class="text-2xl">💳</div>
+
+    <a href="{% url 'agenda' %}" class="rounded-2xl border border-slate-200 bg-white p-5 transition hover:shadow-md">
+      <div class="flex items-start justify-between">
+        <div class="text-2xl">📅</div>
+        {% if proximas_fechas %}<span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-sm font-semibold text-amber-700">{{ proximas_fechas }}</span>{% endif %}
+      </div>
+      <h3 class="mt-2 font-semibold text-slate-900">Agenda</h3>
+      <p class="mt-1 text-sm text-slate-500">{% if proximas_fechas %}{{ proximas_fechas }} fecha{{ proximas_fechas|pluralize }} próxima{{ proximas_fechas|pluralize }}{% else %}Audiencias y plazos detectados{% endif %}</p>
+    </a>
+
+    <a href="{% url 'notif_prefs' %}" class="rounded-2xl border border-slate-200 bg-white p-5 transition hover:shadow-md">
+      <div class="text-2xl">🔔</div>
+      <h3 class="mt-2 font-semibold text-slate-900">Notificaciones</h3>
+      <p class="mt-1 text-sm text-slate-500">Configura tus alertas y resúmenes</p>
+    </a>
+
+    <a href="{% url 'my_billing' %}" class="rounded-2xl border border-slate-200 bg-white p-5 transition hover:shadow-md">
+      <div class="flex items-start justify-between">
+        <div class="text-2xl">💳</div>
+        {% if saldo is not None %}<span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-semibold text-emerald-700">{{ saldo_moneda }} {{ saldo|floatformat:2 }}</span>{% endif %}
+      </div>
       <h3 class="mt-2 font-semibold text-slate-900">Crédito</h3>
       <p class="mt-1 text-sm text-slate-500">Tu saldo y consumo</p>
     </a>
-    {% include "dashboards/card.html" with icon="🔔" title="Notificaciones" desc="Alertas de trámites nuevos" %}
   </div>
 </div>
 {% endblock %}

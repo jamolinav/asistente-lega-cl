@@ -31,7 +31,17 @@ def handle_chat_answer(payload: dict) -> dict:
         user_already_persisted=payload.get("user_already_persisted", False),
         progress=progress,
     )
-    return {"content": resp.content, "tokens": resp.usage.total}
+    # Sugerencias contextuales (chips de seguimiento). Best-effort: no rompen la respuesta.
+    suggestions = []
+    try:
+        if progress:
+            progress(phase="working", percent=92, message="Preparando sugerencias…")
+        from apps.chat.services import suggest_followups
+        suggestions = suggest_followups(
+            conversation=conversation, user_input=payload["user_input"], answer=resp.content)
+    except Exception:  # noqa: BLE001
+        suggestions = []
+    return {"content": resp.content, "tokens": resp.usage.total, "suggestions": suggestions}
 
 
 @register_handler("scrape_causa")

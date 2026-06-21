@@ -99,6 +99,28 @@
     list.appendChild(wrap); list.scrollTop = list.scrollHeight; return wrap;
   }
 
+  // Sugerencias contextuales: chips de seguimiento que aparecen tras cada respuesta.
+  let lastChips = null;
+  function clearChips(){ if(lastChips){ lastChips.remove(); lastChips = null; } }
+  function contextChips(arr){
+    clearChips();
+    if(!arr || !arr.length) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'flex flex-wrap gap-2 pt-1';
+    arr.slice(0,3).forEach(q => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-left text-xs text-indigo-700 transition hover:bg-indigo-100';
+      b.textContent = q;
+      b.addEventListener('click', () => {
+        input.value = q;
+        if(form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', {cancelable:true}));
+      });
+      wrap.appendChild(b);
+    });
+    list.appendChild(wrap); list.scrollTop = list.scrollHeight; lastChips = wrap;
+  }
+
   const stateUrl = "{% url 'chat_state' conversation.pk %}";
   let polling = false;
 
@@ -129,7 +151,7 @@
         catch(e){ continue; }
         if(inflight(data.status)){ if(label) label.textContent = data.message || statusText(data.status); continue; }
         typingEl.remove();
-        if(data.status==='done') bubble('assistant', data.content || '(sin respuesta)', true);
+        if(data.status==='done'){ bubble('assistant', data.content || '(sin respuesta)', true); contextChips(data.suggestions); }
         else if(data.status==='error') bubble('assistant', data.content || 'Ocurrió un error. Intenta de nuevo.', false);
         setBusy(false);
         break;
@@ -141,6 +163,7 @@
     e.preventDefault();
     const text = input.value.trim(); if(!text) return;
     if(suggBox) suggBox.style.display = 'none';
+    clearChips();
     bubble('user', text, false);
     input.value=''; setBusy(true);
     const t = typing();

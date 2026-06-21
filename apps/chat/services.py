@@ -7,7 +7,7 @@ from django.conf import settings
 
 from apps.llm.agent import run_agent
 from apps.llm.base import Message as LLMMessage
-from apps.llm.router import STANDARD, get_provider, resolve_model
+from apps.llm.router import FAST, STANDARD, get_provider, resolve_model
 from apps.mcp.tools import ToolContext, execute, tool_defs
 
 from .models import ChatMessage, Conversation, ToolInvocation
@@ -35,6 +35,64 @@ def make_retriever(embedder, accessible_causa_ids):
         chunks = hybrid_search(causa_ids=scope, query=query, query_embedding=qvec, k=k)
         return [{"content": c.content, "meta": c.meta, "causa_id": c.causa_id} for c in chunks]
     return retriever
+
+
+def _parse_followups(text, max_n=3):
+    """Extrae una lista de preguntas desde la salida del LLM (JSON o líneas)."""
+    import json
+    import re
+
+    if not text:
+        return []
+    s = text.strip()
+    arr = None
+    m = re.search(r"\[.*\]", s, re.S)
+    if m:
+        try:
+            arr = json.loads(m.group(0))
+        except Exception:  # noqa: BLE001
+            arr = None
+    if not isinstance(arr, list):
+        arr = [re.sub(r'^[\-\*\d\.\)\s"]+', "", ln).strip(' "') for ln in s.splitlines() if ln.strip()]
+    out = []
+    for q in arr:
+        if isinstance(q, str):
+            q = q.strip().strip('"').strip()
+            if q and len(q) <= 90:
+                out.append(q)
+        if len(out) >= max_n:
+            break
+    return out
+
+
+def suggest_followups(*, conversation, user_input, answer, provider=None, max_n=3):
+    """Hasta `max_n` preguntas de SEGUIMIENTO breves según el contexto (tier rápido). Best-effort.
+
+    Se usa para mostrar chips de sugerencias dentro del hilo, después de cada respuesta. Si algo
+    falla (LLM, parseo) devuelve [] y el chat sigue funcionando sin sugerencias.
+    """
+    if not answer:
+        return []
+    try:
+        if provider is None:
+            provider = get_provider()
+        model = resolve_model(FAST, provider.name)
+        system = (
+            "Eres un asistente legal chileno. A partir de la consulta del usuario y de tu respuesta, "
+            "propón hasta 3 PREGUNTAS DE SEGUIMIENTO muy breves (máximo 7 palabras cada una), en español, "
+            "accionables y específicas a la causa, que el usuario probablemente querría preguntar ahora. "
+            "No repitas lo ya respondido. Devuelve SOLO un arreglo JSON de strings, sin texto extra."
+        )
+        msg = LLMMessage(role="user",
+                         content=f"Consulta:\n{user_input}\n\nRespuesta:\n{(answer or '')[:2000]}\n\nJSON:")
+        final, _ = run_agent(
+            provider, system=system, messages=[msg], tools=[],
+            tool_executor=lambda *a, **k: None, model=model,
+            max_iterations=1, max_tokens=200, temperature=0.3,
+        )
+        return _parse_followups(final.content, max_n)
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def answer_question(*, conversation, user_input, provider=None, tier=STANDARD,

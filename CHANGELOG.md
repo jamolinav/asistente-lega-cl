@@ -3,6 +3,23 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.10.0] — 2026-06 — Home público de marketing + sugerencias contextuales
+
+### Agregado
+- **Home público nuevo** (`templates/home.html`): landing potente con hero animado (demo de chat real
+  que muestra progreso → respuesta con cita → sugerencias), secciones de features con micro-animaciones
+  (chat IA, carga masiva multi-formato, alertas con análisis IA y recomendación por rol, conversaciones
+  por causa, agenda automática + avisos), "cómo funciona" en 3 pasos, bloque de seguridad/privacidad y
+  CTA final. Respeta `prefers-reduced-motion` y el tema claro/oscuro.
+- **Sugerencias contextuales en el chat**: tras cada respuesta aparecen 1-3 preguntas de seguimiento
+  generadas según el contexto (LLM rápido en el worker, `suggest_followups`), como chips que se envían
+  al click. Las preguntas configurables (`SuggestedQuestion`) siguen como punto de partida inicial.
+
+### Cambiado
+- **Botón de Chat con protagonismo** en el nav (estilo botón primario, escritorio y móvil).
+- **Dashboard de usuario** repasado: CTA de chat destacado, tarjeta de Agenda con próximas fechas,
+  Notificaciones enlazada al panel (ya no "Próximamente") y saldo visible en la tarjeta de Crédito.
+
 ## [2.9.1] — 2026-06 — Recortes (imágenes) visibles también en la nube
 
 ### Corregido
