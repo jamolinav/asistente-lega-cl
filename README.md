@@ -8,10 +8,13 @@ Asistente legal con IA para causas del Poder Judicial de Chile. Un agente actúa
 
 Dos sitios, comunicación **solo saliente** desde on-premise:
 
-- **Azure App Service (nube):** UI, auth, billing, cola de Jobs (long polling), servidor MCP. No accede a la base privada.
-- **On-premise (Chile):** worker que hace scraping (Playwright), ingesta, **embeddings locales**, retrieval y orquestación del chat (llama al LLM en la nube hacia afuera). **PostgreSQL + pgvector privado**, solo localhost.
+- **Azure App Service (nube):** UI, auth, billing, cola de Jobs (long polling), servidor MCP. Alcanza el **Postgres on-premise por un túnel** (Azure Relay Hybrid Connection + agente `azbridge`), solo con salida desde la red de casa.
+- **On-premise (Chile):** worker que hace scraping (Playwright), ingesta, **embeddings locales**, retrieval y orquestación del chat (llama al LLM en la nube hacia afuera). **PostgreSQL + pgvector** (única BD).
 
-Los datos legales y los embeddings **no salen de Chile**; a la nube solo viajan los fragmentos mínimos recuperados.
+Los datos legales y los embeddings **viven en Chile**; a la nube solo viajan los fragmentos mínimos
+recuperados (al LLM) y los resultados de las consultas (al App Service por el túnel cifrado).
+
+> Arquitectura completa (Azure, Relay, azbridge, Docker, flujos, costos): **[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)**.
 
 ## Roles
 
