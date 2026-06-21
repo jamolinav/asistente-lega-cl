@@ -55,7 +55,8 @@ def generar_correo_v2_multi(rits, *, user_email="", desde="", ultimos=5, no_ai=F
     o None si ninguna existe en v2."""
     from django.conf import settings
     from apps.causas.models import Causa
-    from apps.notifications.digests import build_digest, build_digest_html
+    from apps.notifications.digests import (build_digest, build_digest_html,
+                                            resumen_estado, ultimos_tramites)
     from apps.notifications.models import NotificationDigestSettings
 
     user = None
@@ -77,8 +78,10 @@ def generar_correo_v2_multi(rits, *, user_email="", desde="", ultimos=5, no_ai=F
     if not cfg.app_base_url:
         cfg.app_base_url = getattr(settings, "APP_BASE_URL", "") or ""  # solo en memoria
     name = (user.full_name or user.email) if user else "abogado(a)"
+    ultimos = {c.id: ultimos_tramites(c) for c in causas}
+    resumen = resumen_estado(user, causas) if user else None
     subject, text = build_digest(name, items, cfg)
-    html = build_digest_html(name, items, cfg)
+    html = build_digest_html(name, items, cfg, ultimos=ultimos, resumen=resumen)
     return {"causas": causas, "subject": subject, "text": text, "html": html, "n": len(items)}
 
 

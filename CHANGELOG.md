@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.1.0] — 2026-06 — Correo de novedades enriquecido
+
+### Mejorado
+- Digest por correo rediseñado, inspirado en el de v1 pero más completo:
+  - Saludo personalizado + descripción.
+  - **Listado rápido** de causas con novedades (para escanear de un vistazo).
+  - Detalle por causa con análisis IA (resumen, plazos, puntos clave) + **últimos trámites**
+    (no solo los nuevos).
+  - Doble botón por causa: **Ver detalle** y **Consultar con IA** (abre el chat de esa causa).
+  - **Estado general** de las causas (total, al día, sin info, última revisión) + actividad reciente.
+  - Pie de página informativo.
+- Comando `comparar_correo` ahora cubre en v2 las **mismas causas** que el digest de v1.
+
 ## [2.0.0] — 2026-06 — Reescritura (v2)
 
 Reescritura completa desde cero de `ai-assist-attorney` (v1). Abogado AI sobre causas civiles

@@ -93,8 +93,12 @@ def send_pending_digests() -> int:
         has_urgent = any(p.relevance == "urgent" for p in pend)
         if last and not has_urgent and (timezone.now() - last.sent_at) < timedelta(hours=cfg.digest_interval_hours):
             continue
+        from .digests import resumen_estado, ultimos_tramites
+        causas_nov = list({p.causa for p in pend})
+        ultimos = {c.id: ultimos_tramites(c) for c in causas_nov}
+        resumen = resumen_estado(user, causas_nov)
         subject, body = build_digest(user.full_name or user.email, pend, cfg)
-        html = build_digest_html(user.full_name or user.email, pend, cfg)
+        html = build_digest_html(user.full_name or user.email, pend, cfg, ultimos=ultimos, resumen=resumen)
         try:
             from django.core.mail import EmailMultiAlternatives
             msg = EmailMultiAlternatives(subject, body, None, [user.email])
