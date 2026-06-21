@@ -3,6 +3,17 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.6.3] — 2026-06 — Fix: Playwright en hilo aparte (la sesión sobrevive a la 2ª causa)
+
+### Corregido
+- En modo sesión, la 2ª causa (y hasta un navegador recién relanzado) se colgaba al clickear el
+  portal. Causa raíz: Playwright (sync) y el ORM de Django compartían el **mismo hilo**; al correr
+  el ORM entre causa y causa, el loop asyncio de Playwright quedaba en mal estado y la siguiente
+  causa se trababa. (El modo viejo no lo sufría porque cerraba el navegador antes de tocar la BD.)
+- Ahora **toda la operación de Playwright vive en un hilo dedicado** dentro de `CivilSession`; el
+  hilo principal solo recibe los `ScrapeResult` y hace el ORM. La sesión sobrevive causa tras
+  causa, cada una con su página limpia. Validado en sandbox (incl. el caso de la 2ª causa).
+
 ## [2.6.2] — 2026-06 — Fix: página nueva por causa en la sesión
 
 ### Corregido

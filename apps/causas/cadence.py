@@ -109,10 +109,9 @@ def run_due_updates(*, now=None, max_causas: int | None = None, do_scrape: bool 
         headless = getattr(dj, "SCRAPER_HEADLESS", False)
 
     if use_session and do_scrape and not dry_run:
-        # Con la sesión abierta, Playwright (sync) mantiene vivo un loop asyncio en el hilo, y
-        # el ORM de Django corre "dentro" de ese contexto → dispara SynchronousOnlyOperation.
-        # Acá es seguro (un solo hilo, llamadas secuenciales, sin concurrencia real), así que
-        # desactivamos ese guardia para ESTE proceso (comando/worker, nunca el server web).
+        # Red de seguridad: CivilSession ya corre Playwright en un hilo aparte, pero por si
+        # alguna consulta ORM quedara bajo un loop asyncio evitamos SynchronousOnlyOperation.
+        # Seguro en ESTE proceso (comando/worker sync, nunca el server web).
         os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "1"
 
     def _say(msg):

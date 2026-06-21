@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import logging
 import os
+import queue
+import threading
 import time
 from urllib.parse import urljoin
 
@@ -737,58 +739,97 @@ class CivilScraper(CausaScraper):
 
 
 class CivilSession:
-    """Sesión de scraping que REUSA un mismo navegador (Chrome real) entre causas, en vez de
-    lanzarlo y cerrarlo por cada una — eso elimina el arranque en frío de Chrome por causa, que
-    es el grueso de la pausa entre causas. Cada causa parte desde el portal (formulario limpio).
-    El runner la RECICLA cada N causas y ante error (un browser en mal estado se sana solo al
-    relanzarlo, y refresca cookies/sesión); ver apps.causas.cadence.run_due_updates.
+    """Sesión de scraping que REUSA un mismo navegador (Chrome real) entre causas — elimina el
+    arranque en frío de Chrome por causa, que es el grueso de la pausa.
+
+    CLAVE: TODO Playwright corre en un HILO dedicado. Si se comparte el hilo con el ORM de
+    Django, el loop asyncio (sync) de Playwright queda en mal estado cuando entre causa y causa
+    corre el ORM, y la 2ª causa (e incluso un navegador recién relanzado) se cuelga al clickear.
+    Aislando Playwright en su hilo, el hilo principal hace el ORM tranquilo y la sesión sobrevive
+    causa tras causa. Cada causa usa una página nueva (DOM limpio). El runner recicla cada N y
+    ante error; ver apps.causas.cadence.run_due_updates.
     """
     codigo = "civil"
 
     def __init__(self, scraper: "CivilScraper"):
         self.s = scraper
-        self._p = self._browser = self._context = None
+        self._req = queue.Queue()
+        self._resp = queue.Queue()
+        self._thread = None
 
     def open(self) -> "CivilSession":
-        from playwright.sync_api import sync_playwright
-        self._p = sync_playwright().start()
-        self._browser, real = _launch_browser(self._p, self.s.headless)
-        self._context = _new_context(self._browser, ua=None if real else BROWSER_UA)
+        self._req = queue.Queue()
+        self._resp = queue.Queue()
+        self._thread = threading.Thread(target=self._run, name="civil-session", daemon=True)
+        self._thread.start()
+        kind, payload = self._resp.get()  # espera a que el navegador esté listo (o falle)
+        if kind == "fatal":
+            self._thread = None
+            raise payload
         return self
+
+    def _run(self):
+        """Vive enteramente en el hilo dedicado: aquí —y SOLO aquí— corre Playwright."""
+        from playwright.sync_api import sync_playwright
+        p = browser = context = None
+        try:
+            p = sync_playwright().start()
+            browser, real = _launch_browser(p, self.s.headless)
+            context = _new_context(browser, ua=None if real else BROWSER_UA)
+        except Exception as exc:  # noqa: BLE001  no se pudo abrir el navegador
+            for fn in (lambda: context and context.close(), lambda: browser and browser.close(),
+                       lambda: p and p.stop()):
+                try: fn()
+                except Exception: pass  # noqa: E722
+            self._resp.put(("fatal", exc))
+            return
+        self._resp.put(("ready", None))
+        while True:
+            req = self._req.get()
+            if req is None:  # señal de cierre
+                break
+            page = None
+            try:
+                page = context.new_page()  # página LIMPIA por causa (sin restos de la anterior)
+                page.set_default_timeout(self.s.timeout_ms)
+                res = self.s._run_steps(page, context, **req)
+                self._resp.put(("ok", res))
+            except ScrapeConfigError as exc:  # datos ≠ PJUD → no reintentar
+                logger.warning("[civil] %s", exc)
+                self._resp.put(("ok", ScrapeResult(found=False, error=str(exc))))
+            except Exception as exc:  # noqa: BLE001  PJUD/navegador inestable → el runner recicla
+                self._resp.put(("err", exc))
+            finally:
+                if page is not None:
+                    try: page.close()
+                    except Exception: pass  # noqa: E722
+        for fn in (lambda: context and context.close(), lambda: browser and browser.close(),
+                   lambda: p and p.stop()):
+            try: fn()
+            except Exception: pass  # noqa: E722
 
     def scrape(self, *, corte_pjud, tribunal_pjud, libro_pjud, rol, anio, download_dir,
                force_refresh=False) -> ScrapeResult:
-        """Una causa sobre el navegador compartido. Abre una PÁGINA NUEVA y limpia por causa
-        (DOM sin restos del modal/formulario de la anterior) reusando browser+contexto = la
-        sesión: lo caro es relanzar Chrome, no crear una página. Los errores de configuración
-        (datos ≠ PJUD) devuelven found=False sin reintentar; cualquier otra excepción se propaga
-        para que el runner recicle la sesión y reintente en un navegador nuevo."""
+        """Encola la causa al hilo del navegador y espera el ScrapeResult. Una excepción real
+        del scrape se re-lanza acá (en el hilo principal) para que el runner recicle la sesión."""
         os.makedirs(download_dir, exist_ok=True)
-        page = self._context.new_page()
-        page.set_default_timeout(self.s.timeout_ms)
-        try:
-            return self.s._run_steps(page, self._context, corte_pjud=corte_pjud,
-                                     tribunal_pjud=tribunal_pjud, libro_pjud=libro_pjud, rol=rol,
-                                     anio=anio, download_dir=download_dir, force_refresh=force_refresh)
-        except ScrapeConfigError as exc:
-            logger.warning("[civil] %s", exc)
-            return ScrapeResult(found=False, error=str(exc))
-        finally:
-            try:
-                page.close()  # cierra la pestaña de esta causa; el navegador/sesión siguen vivos
-            except Exception:  # noqa: BLE001
-                pass
+        self._req.put(dict(corte_pjud=corte_pjud, tribunal_pjud=tribunal_pjud, libro_pjud=libro_pjud,
+                           rol=rol, anio=anio, download_dir=download_dir, force_refresh=force_refresh))
+        kind, payload = self._resp.get()
+        if kind == "err":
+            raise payload
+        return payload
 
     def recycle(self) -> "CivilSession":
         self.close()
         return self.open()
 
     def close(self):
-        for fn in (lambda: self._context and self._context.close(),
-                   lambda: self._browser and self._browser.close(),
-                   lambda: self._p and self._p.stop()):
+        t = self._thread
+        if t is not None:
             try:
-                fn()
+                self._req.put(None)  # pide cierre ordenado del hilo (cierra navegador adentro)
             except Exception:  # noqa: BLE001
                 pass
-        self._p = self._browser = self._context = None
+            t.join(timeout=60)
+        self._thread = None
