@@ -1,6 +1,8 @@
 """Construcción de digests (resúmenes) anti-spam: texto plano y HTML profesional."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 
 def build_digest(user_name: str, pendings: list, cfg) -> tuple[str, str]:
     """Arma (asunto, cuerpo de TEXTO) agrupando las notificaciones pendientes por causa."""
@@ -81,6 +83,86 @@ def resumen_estado(user, causas_novedad=None):
         res["tramites_act"] = Historia.objects.filter(cuaderno__causa_id__in=ids).count()
         res["escritos_act"] = EscritoPorResolver.objects.filter(causa_id__in=ids).count()
     return res
+
+
+def actividad_reciente(user, days: int = 7) -> dict:
+    """Reporte de actividad: causas seguidas y cuántas se revisaron por día (CausaUpdateRun)."""
+    from collections import defaultdict
+
+    from django.utils import timezone
+
+    from apps.causas.models import Causa
+    from apps.notifications.models import CausaUpdateRun
+
+    causa_ids = list(Causa.objects.filter(usuarios=user).values_list("id", flat=True))
+    out = {"seguidas": len(causa_ids), "dias": days, "revisadas": 0, "con_novedad": 0, "por_dia": []}
+    if not causa_ids:
+        return out
+    since = timezone.now() - timedelta(days=days)
+    runs = (CausaUpdateRun.objects.filter(causa_id__in=causa_ids, started_at__gte=since)
+            .values("started_at", "causa_id", "changes_detected"))
+    by_day, revisadas, con_novedad = defaultdict(set), set(), set()
+    for r in runs:
+        d = timezone.localtime(r["started_at"]).date()
+        by_day[d].add(r["causa_id"])
+        revisadas.add(r["causa_id"])
+        if r["changes_detected"]:
+            con_novedad.add(r["causa_id"])
+    out["revisadas"] = len(revisadas)
+    out["con_novedad"] = len(con_novedad)
+    out["por_dia"] = [{"fecha": d, "n": len(ids)} for d, ids in sorted(by_day.items(), reverse=True)][:7]
+    return out
+
+
+def _actividad_block(act):
+    """Bloque HTML del reporte de actividad (para que el usuario sepa que el sistema vigila)."""
+    if not act or not act.get("seguidas"):
+        return ""
+    filas = "".join(
+        f"<tr><td style='padding:4px 0;color:#475569'>{x['fecha'].strftime('%d/%m')}</td>"
+        f"<td style='text-align:right;font-weight:600'>{x['n']} causa(s) revisada(s)</td></tr>"
+        for x in act.get("por_dia", []))
+    detalle = (f"<table style='width:100%;border-collapse:collapse;font-size:13px;margin-top:6px'>{filas}</table>"
+               if filas else
+               "<div style='color:#64748b;font-size:13px;margin-top:6px'>Sin revisiones registradas en el período.</div>")
+    return (
+        "<div style='border:1px solid #e2e8f0;border-radius:12px;padding:16px 18px;margin:18px 0 0;background:#f8fafc'>"
+        "<div style='font-size:14px;font-weight:700;color:#0f172a;margin-bottom:4px'>Actividad de monitoreo</div>"
+        f"<div style='color:#475569;font-size:13px'>Sigues <b>{act['seguidas']}</b> causa(s). "
+        f"En los últimos {act['dias']} días se revisaron <b>{act['revisadas']}</b>, "
+        f"con movimiento en <b>{act['con_novedad']}</b>.</div>"
+        + detalle + "</div>")
+
+
+def build_status_email(user_name: str, resumen, act, cfg) -> tuple[str, str, str]:
+    """Correo de ESTADO (sin novedades): confirma que el sistema está vigilando. (asunto, texto, html)."""
+    subject = "Tus causas al día — reporte de estado (sin novedades)"
+    base = (getattr(cfg, "app_base_url", "") or "").rstrip("/")
+    lines = [f"Hola {user_name},", "",
+             "No hubo novedades nuevas en tus causas en este período. Te enviamos un reporte de estado "
+             "para que sepas que el monitoreo está activo.", ""]
+    if act and act.get("seguidas"):
+        lines.append(f"Sigues {act['seguidas']} causa(s). En los últimos {act['dias']} días se revisaron "
+                     f"{act['revisadas']}, con movimiento en {act['con_novedad']}.")
+    for x in (act or {}).get("por_dia", []):
+        lines.append(f"  - {x['fecha'].strftime('%d/%m')}: {x['n']} causa(s) revisada(s)")
+    lines += ["", "— asistente-legal-cl (la IA es un apoyo; verifica siempre con la fuente oficial)."]
+    boton = (f"<div style='margin-top:14px'><a href='{base}/causas/' style='display:inline-block;background:#4f46e5;"
+             "color:#fff;font-size:13px;padding:9px 15px;border-radius:8px;text-decoration:none'>Ver mis causas →</a></div>"
+             ) if base else ""
+    html = (
+        "<div style='font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:auto;color:#0f172a'>"
+        "<div style='background:#4f46e5;color:#fff;padding:20px 22px;border-radius:12px 12px 0 0'>"
+        "<div style='font-size:18px;font-weight:700'>⚖️ asistente·legal</div>"
+        "<div style='opacity:.9;font-size:14px;margin-top:2px'>Reporte de estado</div></div>"
+        "<div style='border:1px solid #e2e8f0;border-top:0;padding:20px 22px;border-radius:0 0 12px 12px'>"
+        f"<p style='margin:0 0 6px'>Estimado/a <b>{_esc(user_name)}</b>,</p>"
+        "<p style='margin:0 0 4px;color:#475569'>No hubo <b>novedades nuevas</b> en tus causas en este período. "
+        "Te dejamos un reporte de estado para que sepas que el monitoreo sigue activo.</p>"
+        + _resumen_block(resumen) + _actividad_block(act) + boton +
+        "<p style='color:#94a3b8;font-size:12px;margin-top:18px;border-top:1px solid #f1f5f9;padding-top:12px'>"
+        "Mensaje automático de asistente·legal · Puedes ajustar la frecuencia en Notificaciones.</p></div></div>")
+    return subject, "\n".join(lines), html
 
 
 def _quick_list(by_causa):
@@ -178,9 +260,10 @@ def _resumen_block(resumen):
         "</table>" + act + "</div>")
 
 
-def build_digest_html(user_name: str, pendings: list, cfg, *, ultimos=None, resumen=None) -> str:
+def build_digest_html(user_name: str, pendings: list, cfg, *, ultimos=None, resumen=None,
+                      actividad=None) -> str:
     """Digest HTML profesional. `ultimos` = {causa_id: [trámites]} (últimos existentes por causa);
-    `resumen` = estado general del usuario (de `resumen_estado`)."""
+    `resumen` = estado general del usuario (de `resumen_estado`); `actividad` = reporte de monitoreo."""
     by_causa: dict = {}
     for n in pendings:
         by_causa.setdefault(n.causa.id, (n.causa, []))[1].append(n)
@@ -200,6 +283,7 @@ def build_digest_html(user_name: str, pendings: list, cfg, *, ultimos=None, resu
         + "<div style='font-size:13px;font-weight:700;color:#475569;margin:18px 0 8px'>Detalle por causa</div>"
         + cards
         + _resumen_block(resumen)
+        + _actividad_block(actividad)
         + "<p style='color:#94a3b8;font-size:12px;margin-top:18px;border-top:1px solid #f1f5f9;padding-top:12px'>"
           "Mensaje automático de asistente·legal · No respondas a este correo. El análisis lo genera IA y es un "
           "apoyo, no asesoría legal: verifica siempre con la fuente oficial (PJUD).</p></div></div>")

@@ -1,5 +1,7 @@
 """Notificaciones: preferencias por usuario/causa, reglas, cola de pendientes,
 digests, auditoría de actualizaciones y análisis IA de trámites (§9 del diseño)."""
+import datetime
+
 from django.conf import settings
 from django.db import models
 
@@ -28,6 +30,82 @@ class CausaUserSettings(models.Model):
         unique_together = [("user", "causa")]
         verbose_name = "preferencia de causa por usuario"
         verbose_name_plural = "preferencias de causa por usuario"
+
+
+class NotificationPreference(models.Model):
+    """Preferencias GLOBALES de notificaciones de un usuario (resúmenes programados + urgentes).
+
+    Complementa a `CausaUserSettings` (frecuencia de actualización por causa): aquí se decide
+    CÓMO y CUÁNDO se le avisa al usuario (cadencia, hora, solo-novedades vs siempre-con-reporte,
+    urgentes al instante, canal). Todo opcional con defaults sensatos (2x/semana, lun y jue 08:00).
+    """
+
+    class Cadence(models.TextChoices):
+        OFF = "off", "Sin resúmenes programados"
+        DAILY = "daily", "Diario"
+        TWICE_WEEK = "twice_week", "2 veces por semana"
+        WEEKLY = "weekly", "Semanal"
+
+    class SendMode(models.TextChoices):
+        ALWAYS = "always", "Enviar siempre (incluye reporte de estado)"
+        ONLY_NEWS = "only_news", "Solo si hay novedades"
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                related_name="notification_pref")
+    enabled = models.BooleanField(default=True, help_text="Interruptor maestro de los resúmenes programados.")
+    cadence = models.CharField(max_length=12, choices=Cadence.choices, default=Cadence.TWICE_WEEK)
+    weekdays = models.CharField(max_length=20, default="0,3",
+                                help_text="Días (0=lun … 6=dom) para 2x/semana o semanal. Default lun y jue.")
+    send_time = models.TimeField(default=datetime.time(8, 0), help_text="Hora local del envío programado.")
+    send_mode = models.CharField(max_length=10, choices=SendMode.choices, default=SendMode.ALWAYS)
+    activity_report = models.BooleanField(
+        default=True, help_text="Incluir un reporte de actividad (causas seguidas y revisadas por día).")
+    urgent_immediate = models.BooleanField(
+        default=True, help_text="Avisar de inmediato lo urgente, sin esperar al resumen programado.")
+    channel_email = models.BooleanField(default=True)
+    channel_whatsapp = models.BooleanField(default=False, help_text="Próximamente.")
+    last_scheduled_sent_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "preferencia de notificaciones"
+        verbose_name_plural = "preferencias de notificaciones"
+
+    def __str__(self) -> str:
+        return f"Notif. de {self.user_id} ({self.cadence})"
+
+    @classmethod
+    def get_for(cls, user):
+        obj, _ = cls.objects.get_or_create(user=user)
+        return obj
+
+    def weekday_list(self) -> list[int]:
+        out = []
+        for x in (self.weekdays or "").split(","):
+            x = x.strip()
+            if x.isdigit() and 0 <= int(x) <= 6:
+                out.append(int(x))
+        return sorted(set(out))
+
+    def is_due(self, now_local) -> bool:
+        """¿Toca enviar el resumen programado a esta hora local (datetime aware)?"""
+        if not self.enabled or self.cadence == self.Cadence.OFF:
+            return False
+        if now_local.time() < self.send_time:
+            return False
+        if self.last_scheduled_sent_at:
+            from django.utils import timezone as _tz
+            if _tz.localtime(self.last_scheduled_sent_at).date() >= now_local.date():
+                return False  # ya se envió hoy
+        wd = now_local.weekday()  # 0=lun … 6=dom
+        if self.cadence == self.Cadence.DAILY:
+            return True
+        days = self.weekday_list()
+        if self.cadence == self.Cadence.WEEKLY:
+            return wd == (days[0] if days else 0)
+        if self.cadence == self.Cadence.TWICE_WEEK:
+            return wd in (days or [0, 3])
+        return False
 
 
 class NotificationKeywordRule(models.Model):

@@ -83,8 +83,8 @@ Corren on-premise (acceso a la BD + PJUD). Para qué sirve cada comando:
 
 | Comando | Qué hace | Cadencia sugerida |
 |---|---|---|
-| `update_due_causas --ingest` | Revisa las causas que tocan según la **frecuencia de cada usuario**, scrapea **solo lo que cambió** (incremental, reusa el navegador), indexa al RAG, detecta fechas, y **cobra** la actualización a cada seguidor. Detecta trámites nuevos y deja notificaciones pendientes. | Diario, 06:00 |
-| `send_digests` | Envía por correo los **digests de novedades** pendientes (por usuario: resumen + análisis IA + recomendación dirigida). Respeta el anti-spam (1 cada 24 h por usuario). | Cada 2 h |
+| `update_due_causas --ingest` | Revisa las causas que tocan según la **frecuencia de cada usuario**, scrapea **solo lo que cambió** (incremental, reusa el navegador), indexa al RAG, detecta fechas, y **cobra** la actualización a cada seguidor. Detecta trámites nuevos y deja notificaciones pendientes. Al final **envía de inmediato** los avisos **urgentes** (quien lo activó). | Diario, 06:00 |
+| `send_digests` | Envía los **resúmenes** por correo respetando la configuración de cada usuario (`/notificaciones/`): **cadencia** (2x/semana por defecto, lun y jue), **hora**, modo **solo-novedades** vs **siempre-con-reporte de estado**, y **avisos urgentes** al instante. **Cobra** cada envío (tarifas `notification_digest`/`notification_urgent`). Como respeta la hora elegida por cada usuario, conviene correrlo **cada hora**. | Cada hora |
 | `enviar_avisos_agenda` | Manda un correo por usuario con sus **fechas próximas** (audiencias, comparendos, remates) según la anticipación que configuró. Cobra `agenda_reminder` solo al enviar. | Diario, 07:00 |
 
 **Crontab de ejemplo** (en el host on-prem). Ojo: `update_due_causas` **scrapea** (necesita
@@ -93,8 +93,8 @@ usan navegador → corren bien desde cron en cualquier lado.
 ```cron
 # Actualiza y cobra por cadencia + detecta novedades (06:00)
 0 6 * * *   cd /ruta/al/proyecto && xvfb-run -a /ruta/al/proyecto/.venv/bin/python manage.py update_due_causas --ingest --max 0 >> logs/update.log 2>&1
-# Envía los digests de novedades (cada 2 horas)
-0 */2 * * * cd /ruta/al/proyecto && /ruta/al/proyecto/.venv/bin/python manage.py send_digests >> logs/digests.log 2>&1
+# Envía los resúmenes según la cadencia/hora de cada usuario + urgentes (cada hora)
+0 * * * *   cd /ruta/al/proyecto && /ruta/al/proyecto/.venv/bin/python manage.py send_digests >> logs/digests.log 2>&1
 # Avisos de agenda (07:00)
 0 7 * * *   cd /ruta/al/proyecto && /ruta/al/proyecto/.venv/bin/python manage.py enviar_avisos_agenda >> logs/agenda.log 2>&1
 ```
@@ -102,6 +102,12 @@ usan navegador → corren bien desde cron en cualquier lado.
 > **En tu Mac:** `cron` no ve la sesión gráfica (Aqua), así que el de scraping (`update_due_causas`)
 > desde `crontab` puede no abrir el navegador. Para scraping programado conviene el servidor Linux
 > con Xvfb, o correrlo en tu sesión. Los otros dos sí andan por `crontab` del Mac.
+
+> **Configuración por usuario:** cada persona ajusta sus notificaciones en **`/notificaciones/`**
+> (cadencia, hora, solo-novedades vs reporte de estado, urgentes al instante, canal). Defaults:
+> activado, **2x/semana (lun y jue 08:00)**, siempre-con-reporte. Los **precios** por envío están en
+> `/admin` → *Tarifas de servicio* (`notification_digest`, `notification_urgent`); ponlos en `0` para
+> dejarlos gratis mientras calibras.
 
 > **Para que SALGAN los correos** hace falta SMTP en el `.env`/app settings (`EMAIL_HOST_USER`,
 > `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`); si están vacíos, los correos van a consola/log y no

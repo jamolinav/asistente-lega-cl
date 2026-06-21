@@ -25,6 +25,8 @@ class Command(BaseCommand):
                             help="Causas por navegador antes de reciclarlo (default SCRAPER_SESSION_BATCH=10).")
         parser.add_argument("--no-session", action="store_true",
                             help="Un navegador por causa (sin reuso); más lento, para depurar.")
+        parser.add_argument("--no-urgent-flush", action="store_true",
+                            help="No enviar al instante los avisos urgentes detectados (irán en el resumen).")
 
     def handle(self, *args, **o):
         from apps.causas.cadence import run_due_updates
@@ -55,3 +57,14 @@ class Command(BaseCommand):
             f"fallo_scrape={res['scrape_failed']} cobros={res['charged']} "
             f"sin_saldo={res['skipped_credit']} no_refrescadas={res['not_refreshed']}"
         ))
+
+        # Avisos URGENTES al instante: tras detectar, se envían de inmediato a quien lo activó
+        # (el resto espera al resumen programado). Idempotente: solo toma los 'pending' urgentes.
+        if not o["dry_run"] and not o["no_urgent_flush"]:
+            try:
+                from apps.notifications.service import flush_urgent_notifications
+                n_urg = flush_urgent_notifications()
+                if n_urg:
+                    self.stdout.write(self.style.SUCCESS(f"Avisos urgentes enviados de inmediato: {n_urg}"))
+            except Exception as exc:  # noqa: BLE001
+                self.stderr.write(f"(flush de urgentes omitido: {exc})")

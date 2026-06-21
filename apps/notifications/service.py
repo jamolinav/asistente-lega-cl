@@ -8,7 +8,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .detection import classify_relevance
-from .digests import build_digest, build_digest_html
+from .digests import build_digest, build_digest_html, resumen_estado, ultimos_tramites
 from .models import (
     NotificationDigestSettings, NotificationKeywordRule, NotificationSentLog, PendingNotification,
 )
@@ -93,40 +93,144 @@ def record_changes(causa, new_tramites: list[dict]) -> int:
     return created
 
 
-def send_pending_digests() -> int:
-    """Envía un digest por usuario/canal respetando el intervalo (urgentes lo rompen)."""
+def _send_email(user, subject, text, html) -> bool:
+    from django.core.mail import EmailMultiAlternatives
+    if not user.email:
+        return False
+    try:
+        msg = EmailMultiAlternatives(subject, text, None, [user.email])
+        if html:
+            msg.attach_alternative(html, "text/html")
+        msg.send(fail_silently=False)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _org_of(user):
+    from apps.accounts.services import get_or_create_primary_org
+    return get_or_create_primary_org(user)
+
+
+def _can_send(user, service_key) -> bool:
+    from apps.billing.services import can_afford
+    return can_afford(_org_of(user), service_key, 1)
+
+
+def _charge_notif(user, service_key, *, ref="", details=None) -> None:
+    from apps.billing.services import InsufficientCredit, charge
+    try:
+        charge(_org_of(user), service_key, 1, ref=ref, details=details or {})
+    except InsufficientCredit:
+        pass
+
+
+def flush_urgent_notifications() -> int:
+    """Envía de INMEDIATO los avisos urgentes pendientes, por usuario (quien activó urgent_immediate).
+
+    Default sin preferencias: urgentes inmediatos ON. Devuelve nº de correos enviados.
+    """
+    from .models import NotificationPreference
+
     cfg = NotificationDigestSettings.get_solo()
     if not cfg.enabled:
         return 0
     sent = 0
-    user_ids = (PendingNotification.objects.filter(status="pending", channel="email")
-                .values_list("user", flat=True).distinct())
-    for uid in list(user_ids):
-        pend = list(PendingNotification.objects.filter(status="pending", channel="email", user_id=uid)
-                    .select_related("causa", "user"))
+    uids = (PendingNotification.objects.filter(status="pending", channel="email", relevance="urgent")
+            .values_list("user", flat=True).distinct())
+    for uid in list(uids):
+        pref = NotificationPreference.objects.filter(user_id=uid).first()
+        if pref and not (pref.enabled and pref.urgent_immediate):
+            continue  # optó por recibir lo urgente dentro del resumen programado
+        pend = list(PendingNotification.objects.filter(
+            status="pending", channel="email", user_id=uid, relevance="urgent").select_related("causa", "user"))
         if not pend:
             continue
         user = pend[0].user
-        last = NotificationSentLog.objects.filter(user=user, channel="email").order_by("-sent_at").first()
-        has_urgent = any(p.relevance == "urgent" for p in pend)
-        if last and not has_urgent and (timezone.now() - last.sent_at) < timedelta(hours=cfg.digest_interval_hours):
+        if not _can_send(user, "notification_urgent"):
             continue
-        from .digests import resumen_estado, ultimos_tramites
-        causas_nov = list({p.causa for p in pend})
-        ultimos = {c.id: ultimos_tramites(c) for c in causas_nov}
-        resumen = resumen_estado(user, causas_nov)
-        subject, body = build_digest(user.full_name or user.email, pend, cfg)
+        causas = list({p.causa for p in pend})
+        ultimos = {c.id: ultimos_tramites(c) for c in causas}
+        resumen = resumen_estado(user, causas)
+        _subj, body = build_digest(user.full_name or user.email, pend, cfg)
+        subject = "⚠️ Urgente: novedad en tus causas"
         html = build_digest_html(user.full_name or user.email, pend, cfg, ultimos=ultimos, resumen=resumen)
-        try:
-            from django.core.mail import EmailMultiAlternatives
-            msg = EmailMultiAlternatives(subject, body, None, [user.email])
-            msg.attach_alternative(html, "text/html")
-            msg.send(fail_silently=False)
-        except Exception:
+        if not _send_email(user, subject, body, html):
             continue
         PendingNotification.objects.filter(id__in=[p.id for p in pend]).update(status="sent", sent_at=timezone.now())
         NotificationSentLog.objects.create(
             user=user, channel="email", subject=subject, message=body,
             causas_count=len({p.causa_id for p in pend}), causa_ids=sorted({p.causa.rit for p in pend}))
+        _charge_notif(user, "notification_urgent", ref="urgent", details={"causas": len(causas)})
         sent += 1
     return sent
+
+
+def send_scheduled_digests(now_local=None) -> int:
+    """Resumen programado por usuario según su cadencia/hora/modo (solo-novedades vs siempre)."""
+    from django.contrib.auth import get_user_model
+
+    from apps.causas.models import Causa
+
+    from .digests import actividad_reciente, build_status_email
+    from .models import NotificationPreference
+
+    cfg = NotificationDigestSettings.get_solo()
+    if not cfg.enabled:
+        return 0
+    now_local = now_local or timezone.localtime(timezone.now())
+    uids = set(PendingNotification.objects.filter(status="pending", channel="email")
+               .values_list("user", flat=True))
+    uids |= set(Causa.objects.filter(usuarios__isnull=False).values_list("usuarios", flat=True))
+    sent = 0
+    for uid in uids:
+        if uid is None:
+            continue
+        pref, _ = NotificationPreference.objects.get_or_create(user_id=uid)
+        if not pref.is_due(now_local):
+            continue
+        pend = list(PendingNotification.objects.filter(
+            status="pending", channel="email", user_id=uid).select_related("causa", "user"))
+        has_news = bool(pend)
+        if pref.send_mode == NotificationPreference.SendMode.ONLY_NEWS and not has_news:
+            continue  # nada que enviar y no quiere reporte de estado
+        if pend:
+            user = pend[0].user
+        else:
+            user = get_user_model().objects.filter(id=uid).first()
+        if user is None or not user.email:
+            continue
+        if not _can_send(user, "notification_digest"):
+            continue
+        act = actividad_reciente(user) if pref.activity_report else None
+        if has_news:
+            causas = list({p.causa for p in pend})
+            ultimos = {c.id: ultimos_tramites(c) for c in causas}
+            resumen = resumen_estado(user, causas)
+            subject, body = build_digest(user.full_name or user.email, pend, cfg)
+            html = build_digest_html(user.full_name or user.email, pend, cfg,
+                                     ultimos=ultimos, resumen=resumen, actividad=act)
+        else:
+            resumen = resumen_estado(user)
+            subject, body, html = build_status_email(user.full_name or user.email, resumen, act, cfg)
+        if not _send_email(user, subject, body, html):
+            continue
+        if pend:
+            PendingNotification.objects.filter(id__in=[p.id for p in pend]).update(
+                status="sent", sent_at=timezone.now())
+        NotificationSentLog.objects.create(
+            user=user, channel="email", subject=subject, message=body,
+            causas_count=len({p.causa_id for p in pend}) if pend else 0,
+            causa_ids=sorted({p.causa.rit for p in pend}) if pend else [])
+        _charge_notif(user, "notification_digest", ref="digest",
+                      details={"news": has_news, "causas": len({p.causa_id for p in pend}) if pend else 0})
+        pref.last_scheduled_sent_at = timezone.now()
+        pref.save(update_fields=["last_scheduled_sent_at"])
+        sent += 1
+    return sent
+
+
+def send_pending_digests(now=None) -> int:
+    """Entrada del cron: urgentes inmediatos + resúmenes programados por cadencia de cada usuario."""
+    now_local = timezone.localtime(now) if now else timezone.localtime(timezone.now())
+    return flush_urgent_notifications() + send_scheduled_digests(now_local)

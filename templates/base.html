@@ -80,6 +80,7 @@
           <a href="{% url 'chat_list' %}" class="nav-link">Chat</a>
           <a href="{% url 'causas_list' %}" class="nav-link">Causas</a>
           <a href="{% url 'agenda' %}" class="nav-link">Agenda</a>
+          <a href="{% url 'notif_prefs' %}" class="nav-link">Notificaciones</a>
           <a href="{% url 'my_billing' %}" class="nav-link">Facturación</a>
           {% if nav_manager_org %}<a href="{% url 'estudio_equipo' %}" class="nav-link">Estudio</a>{% endif %}
           {% if user.is_superuser %}
@@ -110,6 +111,7 @@
         <a href="{% url 'chat_list' %}" class="block py-2 nav-link">Chat</a>
         <a href="{% url 'causas_list' %}" class="block py-2 nav-link">Causas</a>
         <a href="{% url 'agenda' %}" class="block py-2 nav-link">Agenda</a>
+        <a href="{% url 'notif_prefs' %}" class="block py-2 nav-link">Notificaciones</a>
         <a href="{% url 'my_billing' %}" class="block py-2 nav-link">Facturación</a>
         {% if nav_manager_org %}<a href="{% url 'estudio_equipo' %}" class="block py-2 nav-link">Estudio</a>{% endif %}
         {% if user.is_superuser %}

@@ -9,5 +9,6 @@ urlpatterns = [
     path("chat/", include("apps.chat.urls")),
     path("causas/", include("apps.causas.urls")),
     path("facturacion/", include("apps.billing.urls")),
+    path("notificaciones/", include("apps.notifications.urls")),
     path("", include("apps.accounts.urls")),
 ]

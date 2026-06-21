@@ -3,6 +3,30 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.9.0] — 2026-06 — Panel de notificaciones (cadencia, urgentes, reporte de estado)
+
+### Agregado
+- **Panel de notificaciones por usuario** en `/notificaciones/` (enlace en el nav). Permite configurar:
+  interruptor maestro, **cadencia** (2x/semana por defecto — lun y jue —, diaria, semanal o sin
+  resúmenes), **días** y **hora** de envío, modo **solo si hay novedades** vs **enviar siempre con
+  reporte de estado**, **reporte de actividad** (causas seguidas y revisadas por día), **avisos
+  urgentes al instante** y **canal** (correo; WhatsApp próximamente). Incluye además los avisos de
+  **agenda** (activación, días de anticipación).
+- **Reporte de estado / actividad**: aunque no haya novedades, el usuario puede recibir un correo que
+  confirma que el monitoreo está activo (total de causas seguidas y cuántas se revisaron por día,
+  ej. "35 causas revisadas en los últimos 2 días").
+- **Avisos urgentes inmediatos**: al detectar algo urgente, `update_due_causas` lo envía de inmediato
+  (a quien lo activó); el resto espera al resumen programado.
+- **Cobro por notificación** (configurable): tarifas `notification_digest` y `notification_urgent`
+  (precios iniciales US$0.02 y US$0.03 por correo, editables en `/admin` → *Tarifas de servicio*;
+  ponlas en 0 para dejarlas gratis). El panel muestra el costo estimado según la cadencia.
+
+### Cambiado
+- `send_digests` ahora respeta la **cadencia/hora/modo de cada usuario** (antes: un intervalo global
+  anti-spam) y además **descarga los urgentes**. Conviene programarlo **cada hora** (antes cada 2 h).
+- Modelo `notifications.NotificationPreference` (1 por usuario) + migración `0004`; tarifas sembradas
+  en `billing.0002`.
+
 ## [2.8.0] — 2026-06 — UX del chat: progreso, fecha/hora y preguntas sugeridas
 
 ### Agregado
