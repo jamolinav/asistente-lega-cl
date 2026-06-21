@@ -3,6 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.10.2] — 2026-06 — Home accesible para usuarios logueados
+
+### Cambiado
+- El **home (marketing) ahora es accesible para todos**: ya no redirige a los usuarios logueados al
+  dashboard. Tras iniciar sesión se cae igual en el dashboard (`LOGIN_REDIRECT_URL=dashboard`).
+- Nav: enlaces **"Inicio"** (home) y **"Panel"** (dashboard) para usuarios logueados, en escritorio y
+  móvil, para no perder ningún acceso.
+
 ## [2.10.1] — 2026-06 — Acceso al chat desde todos los dashboards
 
 ### Cambiado

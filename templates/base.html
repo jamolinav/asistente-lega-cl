@@ -87,6 +87,7 @@
           <a href="{% url 'console_users' %}" class="nav-link">Usuarios</a>
           <a href="{% url 'console_causas' %}" class="nav-link">Causas (todas)</a>
           {% endif %}
+          <a href="{% url 'home' %}" class="nav-link">Inicio</a>
           <a href="{% url 'dashboard' %}" class="nav-link">Panel</a>
           {% include "_theme_btn.html" %}
           <a href="{% url 'account_profile' %}" class="nav-link hidden lg:inline" title="Mi cuenta">{{ user.email }}</a>
@@ -118,6 +119,7 @@
         <a href="{% url 'console_users' %}" class="block py-2 nav-link">Usuarios</a>
         <a href="{% url 'console_causas' %}" class="block py-2 nav-link">Causas (todas)</a>
         {% endif %}
+        <a href="{% url 'home' %}" class="block py-2 nav-link">Inicio</a>
         <a href="{% url 'dashboard' %}" class="block py-2 nav-link">Panel</a>
         <a href="{% url 'account_profile' %}" class="block py-2 nav-link">Mi cuenta</a>
         <a href="{% url 'logout' %}" class="block py-2 nav-link">Salir</a>

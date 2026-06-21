@@ -16,8 +16,9 @@ User = get_user_model()
 
 
 def home(request):
-    if request.user.is_authenticated:
-        return redirect("dashboard")
+    # El home (marketing) es accesible para todos. Tras iniciar sesión se cae en el dashboard
+    # (LOGIN_REDIRECT_URL=dashboard); el usuario logueado puede volver al home desde el nav/logo
+    # sin perder el acceso al panel.
     return render(request, "home.html")
 
 
