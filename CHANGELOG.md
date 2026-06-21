@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.10.1] — 2026-06 — Acceso al chat desde todos los dashboards
+
+### Cambiado
+- Banner protagonista de **Chat** también en los dashboards de **administrador** y **superadmin**
+  (antes solo en el de usuario). Importante en móvil, donde el nav queda tras el menú: el chat queda
+  a un toque desde el panel.
+
 ## [2.10.0] — 2026-06 — Home público de marketing + sugerencias contextuales
 
 ### Agregado
