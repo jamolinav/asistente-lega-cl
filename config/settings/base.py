@@ -103,7 +103,12 @@ DATABASES = {
         # azbridge), ya cifrado por el Relay. El SSL a nivel Postgres estorba ese handshake
         # ("invalid response to SSL negotiation") → POSTGRES_SSLMODE=disable en producción.
         # Local/dev: "prefer" (intenta y cae a texto plano).
-        "OPTIONS": {"sslmode": os.getenv("POSTGRES_SSLMODE", "prefer")},
+        "OPTIONS": {
+            # Tras el túnel, además del SSL hay que evitar la pre-negociación GSSAPI: libpq la
+            # intenta antes del startup y el Relay la corrompe ("expected authentication request").
+            "sslmode": os.getenv("POSTGRES_SSLMODE", "prefer"),
+            "gssencmode": os.getenv("POSTGRES_GSSENCMODE", "prefer"),
+        },
         # Reusa conexiones para amortiguar la latencia del cruce Brasil↔Chile.
         "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
     }
