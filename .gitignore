@@ -16,6 +16,13 @@ storage/
 # Settings de sandbox (validación local, efímero)
 config/settings/sandbox.py
 
+# Reportes/revisiones generados por los comandos (limpia con: manage.py limpiar_reportes --si)
+reportes/
+auditoria*.csv
+comparacion*.html
+correo*.html
+*_correo*.html
+
 # Env / secrets
 .env
 .env.*

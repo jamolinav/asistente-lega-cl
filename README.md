@@ -65,6 +65,12 @@ python manage.py runserver
 # o: uvicorn config.asgi:application --reload
 ```
 
+## Comandos
+
+Todos los comandos de administración (procesar causas, detectar fechas, agenda, notificaciones,
+auditoría v1↔v2, mantención, etc.) con sus parámetros y ejemplos están en
+**[`docs/COMANDOS.md`](docs/COMANDOS.md)**. El despliegue y el cron están en `DEPLOYMENT.md`.
+
 ## Estado
 
 Scaffold inicial (**M0**). Próximos hitos: **M1** auth + roles + login · **M2** modelo de datos + migración desde la v1. Ver el roadmap (§16) del documento de diseño.

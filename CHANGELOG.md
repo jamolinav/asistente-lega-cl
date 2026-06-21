@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.2.1] — 2026-06 — Documentación de comandos + limpieza
+
+### Agregado
+- `docs/COMANDOS.md`: referencia completa de todos los comandos (procesar causas, fechas,
+  agenda, notificaciones, auditoría, mantención) con parámetros, ejemplos y una receta para
+  revisar un usuario de punta a punta. Enlazado desde el README.
+- Comando `limpiar_reportes`: borra los archivos de reporte/revisión generados (CSV/HTML);
+  dry-run por defecto, `--si` para borrar, `--runs N` para podar registros de revisión antiguos.
+- `.gitignore`: ignora los reportes generados (`reportes/`, `auditoria*.csv`, etc.).
+
 ## [2.2.0] — 2026-06 — Identificación automática del litigante
 
 ### Agregado
