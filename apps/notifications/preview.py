@@ -23,7 +23,7 @@ def _to_date(s):
     return None
 
 
-def _items_for_causa(causa, desde, ultimos, no_ai):
+def _items_for_causa(causa, desde, ultimos, no_ai, user=None):
     from apps.causas.models import Historia
 
     tramites = list(Historia.objects.filter(cuaderno__causa=causa).order_by("-id"))
@@ -32,6 +32,15 @@ def _items_for_causa(causa, desde, ultimos, no_ai):
         sel = [h for h in tramites if (_to_date(h.fec_tramite) or datetime(1900, 1, 1).date()) >= d]
     else:
         sel = tramites[: max(1, ultimos)]
+
+    user_rol = None
+    if user and not no_ai:
+        try:
+            from apps.causas.litigantes import identificar_rol
+            user_rol = identificar_rol(user, causa)
+        except Exception:  # noqa: BLE001
+            user_rol = None
+
     items = []
     for h in sel:
         ai, rel = {}, "normal"
@@ -42,6 +51,12 @@ def _items_for_causa(causa, desde, ultimos, no_ai):
                 ai = {"resumen": ta.resumen, "relevancia": ta.relevancia,
                       "plazos": ta.plazos, "puntos_clave": ta.puntos_clave}
                 rel = ta.relevancia or "normal"
+                if user_rol and rel in ("highlight", "urgent"):
+                    from apps.notifications.analysis import recomendacion_dirigida
+                    reco, _c = recomendacion_dirigida(h, user_rol["rol"], ai)
+                    if reco:
+                        ai["recomendacion"] = reco
+                        ai["rol_usuario"] = user_rol["rol"]
             except Exception:  # noqa: BLE001
                 pass
         items.append(SimpleNamespace(
@@ -70,7 +85,7 @@ def generar_correo_v2_multi(rits, *, user_email="", desde="", ultimos=5, no_ai=F
         if not causa:
             continue
         causas.append(causa)
-        items += _items_for_causa(causa, desde, ultimos, no_ai)
+        items += _items_for_causa(causa, desde, ultimos, no_ai, user=user)
     if not causas:
         return None
 

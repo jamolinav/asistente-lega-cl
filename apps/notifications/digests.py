@@ -127,13 +127,18 @@ def _causa_card(causa, items, cfg, ultimos):
                          for x in (ai.get("plazos") or [])[:4] if x)
         puntos = "".join(f"<li>{_esc(x)}</li>" for x in (ai.get("puntos_clave") or [])[:4] if x)
         puntos = f"<ul style='margin:6px 0 0 18px;padding:0;color:#475569;font-size:13px'>{puntos}</ul>" if puntos else ""
+        reco = _esc(ai.get("recomendacion", ""))
+        rol = _esc(ai.get("rol_usuario", ""))
+        reco_html = (f"<div style='margin-top:8px;background:#eef2ff;border-left:3px solid #4f46e5;"
+                     f"padding:8px 11px;border-radius:0 6px 6px 0;font-size:13px;color:#3730a3'>"
+                     f"💡 <b>Recomendación para ti{(' como ' + rol) if rol else ''}:</b> {reco}</div>") if reco else ""
         bloques.append(
             f"<div style='border-top:1px solid #f1f5f9;padding:10px 0'>"
             f"<div style='font-weight:600;color:#0f172a'>{_esc(p.get('tramite', 'Novedad'))}"
             f"<span style='font-weight:400;color:#94a3b8;font-size:12px'> · {_esc(p.get('fec_tramite', ''))}"
             f"{(' · folio ' + _esc(p.get('folio'))) if p.get('folio') else ''}</span></div>"
             + (f"<div style='color:#334155;font-size:13px;margin-top:4px'>{resumen}</div>" if resumen else "")
-            + plazos + puntos + "</div>")
+            + plazos + puntos + reco_html + "</div>")
     botones = ""
     if base:
         botones = (

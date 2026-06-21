@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.4.0] — 2026-06 — Recomendación dirigida por rol
+
+### Agregado
+- Cuando se reconoce la **posición procesal** del usuario (demandante/demandado) y un trámite
+  relevante lo amerita, el correo incluye una **recomendación dirigida** ("Recomendación para ti
+  como Demandado: …"), generada por una capa de IA **por usuario** sobre el análisis compartido.
+- Solo en trámites `highlight`/`urgent`, con `Análisis IA` activado, y solo si se identificó al
+  usuario como parte. Se incluye también en la previsualización (`previsualizar_correo`).
+
 ## [2.3.0] — 2026-06 — Revisión bajo demanda
 
 ### Agregado

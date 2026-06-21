@@ -40,6 +40,14 @@ def record_changes(causa, new_tramites: list[dict]) -> int:
         cus = CausaUserSettings.objects.filter(user=user, causa=causa).first()
         ai_on = bool(cus and cus.ai_analysis_enabled)
         user_org = get_or_create_primary_org(user)
+        # Posición procesal del usuario en la causa (para la recomendación dirigida).
+        user_rol = None
+        if ai_on:
+            try:
+                from apps.causas.litigantes import identificar_rol
+                user_rol = identificar_rol(user, causa)
+            except Exception:  # noqa: BLE001
+                user_rol = None
         for tr in new_tramites:
             text = f"{tr.get('tramite', '')} {tr.get('desc_tramite', '')}"
             relevance = classify_relevance(text, urgent, highlight)
@@ -50,20 +58,30 @@ def record_changes(causa, new_tramites: list[dict]) -> int:
                     tramite=tr.get("tramite", ""), fec_tramite=tr.get("fec_tramite", "")).first()
                 if historia:
                     try:
+                        from decimal import Decimal
                         ta = analyze_tramite(historia)  # computa/cachea (no cobra)
-                        # cobro POR USUARIO (cada uno paga su análisis aunque el cómputo esté cacheado).
-                        # El costo REAL de IA se atribuye solo a la llamada que computó (las cacheadas → 0),
-                        # para no contar varias veces el mismo cómputo en el margen.
-                        from apps.billing.services import InsufficientCredit, charge
-                        try:
-                            charge(user_org, "tramite_ai_analysis", 1, ref=f"historia:{historia.id}",
-                                   details={"causa_id": causa.id, "rit": causa.rit},
-                                   estimated_cost=getattr(ta, "call_cost", None))
-                        except InsufficientCredit:
-                            pass
                         ai_payload = {"resumen": ta.resumen, "relevancia": ta.relevancia,
                                       "plazos": ta.plazos, "puntos_clave": ta.puntos_clave}
                         relevance = ta.relevancia  # la IA refina la relevancia
+                        # Capa POR-USUARIO: recomendación dirigida según su rol, solo si es relevante.
+                        reco_cost = Decimal("0")
+                        if user_rol and relevance in ("highlight", "urgent"):
+                            try:
+                                from apps.notifications.analysis import recomendacion_dirigida
+                                reco, reco_cost = recomendacion_dirigida(historia, user_rol["rol"], ai_payload)
+                                if reco:
+                                    ai_payload["recomendacion"] = reco
+                                    ai_payload["rol_usuario"] = user_rol["rol"]
+                            except Exception:  # noqa: BLE001
+                                pass
+                        # cobro POR USUARIO; costo IA = análisis (solo la llamada que computó) + reco del usuario.
+                        from apps.billing.services import InsufficientCredit, charge
+                        est = (getattr(ta, "call_cost", None) or Decimal("0")) + (reco_cost or Decimal("0"))
+                        try:
+                            charge(user_org, "tramite_ai_analysis", 1, ref=f"historia:{historia.id}",
+                                   details={"causa_id": causa.id, "rit": causa.rit}, estimated_cost=est)
+                        except InsufficientCredit:
+                            pass
                     except Exception:  # noqa: BLE001
                         pass
             PendingNotification.objects.create(
