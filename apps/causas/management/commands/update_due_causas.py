@@ -39,6 +39,7 @@ class Command(BaseCommand):
         res = run_due_updates(
             max_causas=o["max"], dry_run=o["dry_run"], user=user, force=o["force"],
             do_scrape=not o["no_scrape"], do_bill=not o["no_bill"], embedder=embedder,
+            reporter=lambda m: self.stdout.write(m),
         )
         self.stdout.write(self.style.SUCCESS(
             "Cadencia: "

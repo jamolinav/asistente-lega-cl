@@ -40,6 +40,30 @@ real **0,56 GB**.
 datos persistentes (lo relacional, ~1,4 GB, es marginal), más la carga **operativa** de procesarlas
 (lo más limitante, ver §4).
 
+## 2.1. Hasta dónde aguanta el Mac actual
+
+Equipo medido: **MacBook Air M4, 32 GB RAM, 780 GB de disco libre**, con Docker Desktop en **8,3 GB**.
+Con ~20 MB por causa, el límite que manda es la **RAM para pgvector** (no el disco): el índice
+vectorial rinde rápido mientras quepa en la caché de Postgres.
+
+| Tramo | Qué hacer | Causas (cómodas) |
+|---|---|---|
+| **Hoy** | nada, así como está | hasta **~1.500** |
+| Subir Docker a 20–24 GB (Settings → Resources → Memory) | un slider, gratis | **~4.000** |
+| + `halfvec` (cuantización, −28% de vectores) | cambio de software | **~6.000–7.000** |
+| Más allá | Postgres en caja dedicada con más RAM (o pgvector administrado); el worker sigue en el Mac | **7.000+** |
+
+- **El disco no muerde:** 10.000 causas ≈ 206 GB de los 780 libres; recién apretaría cerca de
+  ~25–30K causas.
+- **El scraping** es límite operativo (ventanas/paralelismo), no del Mac. Con el re-chequeo
+  incremental (v2.5.0), una revisión sin cambios es de segundos.
+- **Disparador para actuar:** cuando `rag_ragchunk` pase ~la mitad de la RAM que le diste a Docker.
+  Hoy 0,56 GB vs 8,3 GB → muchísima pista. Se mide con
+  `SELECT pg_size_pretty(pg_total_relation_size('rag_ragchunk'));`.
+
+Con dos palancas gratis (slider de Docker + `halfvec`), este Mac llega creíblemente a
+**~6.000–7.000 causas**. Estás en ~111 → sobra pista por años al ritmo actual.
+
 ## 3. Recursos y cómo escalan
 
 - **Almacenamiento de PDFs (disco):** el que más crece (lineal). 150 GB+ no cabe cómodo en el disco

@@ -18,6 +18,7 @@ el dato ya esté fresco por A (beneficio: datos más frescos de lo que pagó, pe
 from __future__ import annotations
 
 import os
+import time
 from datetime import timedelta
 
 from django.utils import timezone
@@ -63,7 +64,8 @@ def due_causas(now=None, default_freq: str = "weekly", limit: int | None = None)
 
 def run_due_updates(*, now=None, max_causas: int | None = None, do_scrape: bool = True,
                     do_bill: bool = True, embedder=None, headless=None,
-                    dry_run: bool = False, user=None, force: bool = False) -> dict:
+                    dry_run: bool = False, user=None, force: bool = False,
+                    reporter=None) -> dict:
     """Procesa y COBRA por cadencia. Devuelve un resumen contable.
 
     Cada seguidor paga su actualización según su frecuencia; el scrape se hace una sola
@@ -88,6 +90,13 @@ def run_due_updates(*, now=None, max_causas: int | None = None, do_scrape: bool 
         if force or s.last_billed_at is None or (now - s.last_billed_at) >= _interval(s.update_frequency):
             due_by_causa.setdefault(s.causa_id, []).append(s)
 
+    def _say(msg):
+        if reporter:
+            reporter(msg)
+
+    total = min(len(due_by_causa), max_causas) if max_causas else len(due_by_causa)
+    _say(f"Causas a revisar: {total}" + (" (dry-run)" if dry_run else ""))
+
     count = 0
     for due_list in due_by_causa.values():
         if max_causas and count >= max_causas:
@@ -100,19 +109,32 @@ def run_due_updates(*, now=None, max_causas: int | None = None, do_scrape: bool 
 
         # ¿algún due necesita datos más frescos que su cadencia? (con force, siempre se re-scrapea)
         needs_scrape = force or any(not _within(causa.last_updated_at, s.update_frequency, now) for s in due_list)
+        _say(f"[{count}/{total}] {causa.rit} — {(causa.display_title or '')[:48]}")
         if dry_run:
+            _say("    · (dry-run) " + ("toca scrapear" if needs_scrape else "ya fresca"))
             continue
 
         if needs_scrape and do_scrape:
+            t0 = time.monotonic()
             try:
                 from apps.scraping.service import scrape_and_ingest
                 d = os.path.join(str(dj.PDF_STORAGE_ROOT), str(causa.id))
                 r = scrape_and_ingest(causa, download_dir=d, embedder=embedder,
                                       headless=headless, ingest=embedder is not None)
                 causa.refresh_from_db()
-                res["scraped" if r.found else "scrape_failed"] += 1
-            except Exception:  # noqa: BLE001
+                dt = time.monotonic() - t0
+                if r.found:
+                    res["scraped"] += 1
+                    estado = f"{r.nuevos} trámite(s) nuevo(s)" if getattr(r, "nuevos", 0) else "sin cambios"
+                    _say(f"    ✓ {estado} · {len(r.historia)} trámites · {dt:.0f}s")
+                else:
+                    res["scrape_failed"] += 1
+                    _say(f"    ✗ sin datos: {(r.error or 'no encontrada')[:70]} · {dt:.0f}s")
+            except Exception as exc:  # noqa: BLE001
                 res["scrape_failed"] += 1
+                _say(f"    ✗ error: {str(exc).splitlines()[0][:90]}")
+        elif not needs_scrape:
+            _say("    · ya estaba fresca (no se re-scrapea)")
 
         # Cobrar a cada due que quedó servido fresco para SU cadencia.
         for s in due_list:

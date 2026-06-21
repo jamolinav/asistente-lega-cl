@@ -3,6 +3,21 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/) y versionado semántico
 (`MAYOR.MENOR.PARCHE`). La versión vive en el archivo `VERSION` y se muestra en el pie de la app.
 
+## [2.5.1] — 2026-06 — Logs de progreso en la actualización
+
+### Agregado
+- `update_due_causas` ahora **muestra el avance** en la terminal: total de causas a revisar y,
+  por cada una, `[i/total] RIT — carátula` con su desenlace (`✓ N trámite(s) nuevo(s)` o
+  `✓ sin cambios`, `✗ error`) y el **tiempo** que tardó. Antes no imprimía nada y no se sabía si
+  avanzaba ni cuánto faltaba.
+- `ScrapeResult.nuevos` (nº de trámites nuevos detectados) para reportar el desenlace.
+
+### Nota
+- La **pausa entre causas** se debe a que se lanza un **Chrome real nuevo por causa** (arranque en
+  frío + apertura del portal) y se cierra al terminar — necesario para la anti-detección de PJUD.
+  Acortarla requiere un modo "sesión" que mantenga un solo navegador abierto entre causas
+  (pendiente; ver el chat).
+
 ## [2.5.0] — 2026-06 — Actualización incremental (eficiencia de scraping)
 
 ### Mejorado

@@ -185,6 +185,7 @@ def scrape_and_ingest(causa, *, download_dir, embedder=None, progress=None,
     # Trámites nuevos solo si ya había datos previos (baseline). En la primera carga
     # (sin previos) o con notify=False NO se notifica nada.
     nuevos = detect_new_tramites(_old, result.historia) if _old else []
+    result.nuevos = len(nuevos)
     _persist(causa, result)
     if nuevos and notify:
         record_changes(causa, nuevos)

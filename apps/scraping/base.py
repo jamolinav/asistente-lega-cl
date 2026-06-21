@@ -23,6 +23,7 @@ class ScrapeResult:
     receptor: list = field(default_factory=list)        # información de receptor
     pdf_files: list = field(default_factory=list)       # [{path, meta}]  PDFs descargados localmente
     demand_pdf: str = ""                                # ruta del PDF de la demanda (documento principal)
+    nuevos: int = 0                                     # nº de trámites nuevos detectados en esta corrida
     error: str = ""
 
 
