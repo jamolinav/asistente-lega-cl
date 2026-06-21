@@ -11,27 +11,34 @@ con las consultas del final, porque la BD vive en tu Postgres/Docker).
 | `storage/` total | **1,8 GB** | ~15,4 MB |
 | PDFs | 10.540 archivos · **1,71 GB** | ~95 PDFs · 166 KB c/u |
 | Recortes OCR (PNG) | 869 · 11 MB | despreciable |
-| Causas | 111 | — |
+| **Base de datos (total)** | **~577 MB** | ~5,2 MB |
+| — RAG `rag_ragchunk` (vectores) | **562 MB · 39.579 chunks** | 426 chunks · ~14,5 KB c/u |
+| — todo lo demás (trámites, litigantes, etc.) | ~15 MB | despreciable |
+| Causas / trámites | 111 / 10.173 | — |
 
-El **PDF es el 95% del peso**. Las causas grandes (muchos trámites) pesan 50–71 MB cada una.
+El **PDF es el 95% del peso en disco** y los **vectores (pgvector) son ~97% de la base de datos**.
+Lo relacional (trámites, litigantes, notificaciones) es prácticamente despreciable. Las causas
+grandes pesan 50–71 MB cada una en PDFs.
 
 ## 2. Proyección a 1.000 y 10.000 causas
 
 Asumiendo un perfil similar (~15 MB y ~95 PDFs por causa; varía según el tamaño de la causa):
 
-| Recurso | 109 (hoy) | 1.000 | 10.000 | Crece |
+| Recurso | 111 (hoy, medido) | 1.000 | 10.000 | Crece |
 |---|---|---|---|---|
 | **PDFs (disco)** | 1,7 GB | ~15 GB | **~150 GB** (150–250 GB con varianza) | lineal con nº de causas |
 | **PDFs (archivos)** | 10,5 mil | ~95 mil | **~950 mil** | lineal |
-| **pgvector (RAG)** | ~0,4–0,8 GB* | ~4–7 GB* | **~40–70 GB*** | lineal con nº de chunks |
-| **Tablas relacionales** (trámites, litigantes, notif.) | decenas de MB | ~cientos de MB | **~pocos GB** | lineal, barato |
-| **Trámites (`historia`)** | ~10 mil | ~95 mil | **~950 mil filas** | trivial para Postgres |
+| **pgvector (RAG)** | **0,56 GB** | ~5 GB | **~50 GB** | lineal con nº de chunks |
+| **Chunks RAG** | 39.579 | ~360 mil | **~3,6 millones** | 426 por causa |
+| **Tablas relacionales** (trámites, etc.) | ~15 MB | ~140 MB | **~1,4 GB** | lineal, barato |
 
-\* Estimación: ~300–600 chunks por causa × ~8–12 KB por chunk (vector 1024×4 B = 4 KB + índice
-HNSW ~4–5 KB + texto/tsvector ~2–3 KB). **Mídelo con las consultas de §6.**
+Medido: **426 chunks/causa × ~14,5 KB/chunk** (vector 1024×4 B = 4 KB en la tabla + índice HNSW
+~8 KB con su copia del vector + texto/tsvector ~2,5 KB). La estimación previa (0,4–0,8 GB) calzó:
+real **0,56 GB**.
 
-**Resumen:** a 10.000 causas hablamos de **~150 GB de PDFs + ~40–70 GB de vectores** ≈ **~200 GB**
-de datos persistentes, más la carga **operativa** de procesarlas (lo más limitante, ver §4).
+**Resumen:** a 10.000 causas hablamos de **~150 GB de PDFs + ~50 GB de vectores** ≈ **~200 GB** de
+datos persistentes (lo relacional, ~1,4 GB, es marginal), más la carga **operativa** de procesarlas
+(lo más limitante, ver §4).
 
 ## 3. Recursos y cómo escalan
 
@@ -75,8 +82,10 @@ de datos persistentes, más la carga **operativa** de procesarlas (lo más limit
 ### Pronto (al pasar de ~1.000 causas)
 - **Versionar los embeddings** (`modelo`+`dim` por chunk) para **no** re-embeber todo al cambiar de
   modelo; re-embeber solo lo que se consulta o de forma incremental.
-- **pgvector: cuantización** (`halfvec`/int8) → reduce los vectores 2–4× (RAM y disco). Ajustar
-  `m`/`ef_search` del HNSW según recall vs. memoria. `VACUUM`/reindex periódicos.
+- **pgvector: cuantización** (`halfvec`/int8). Con tus números (14,5 KB/chunk, de los cuales ~8 KB
+  es el índice HNSW con su copia del vector), pasar a `halfvec` (2 bytes) baja el vector de 4→2 KB
+  en tabla **e** índice → **~−28%** (≈ 50 GB → ~36 GB a 10.000 causas), con pérdida de recall mínima.
+  Ajustar `m`/`ef_search` del HNSW según recall vs. memoria. `VACUUM`/reindex periódicos.
 - **Worker pool + cola:** escalar el worker horizontalmente (ya hay cola de Jobs + long polling).
   Cadencia por usuario ya deduplica el scrape; repartir las corridas en el día.
 - **Monitoreo:** crecimiento de `storage/`, tamaño de la BD, nº de chunks, tasa de éxito de scraping,
